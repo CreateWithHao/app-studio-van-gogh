@@ -197,16 +197,46 @@ $('redo').onclick=()=>{turns.push(future.pop());rebuild();controls();saveDraft()
 const stage=document.querySelector('.stage'), surface=document.querySelector('.surface');
 const touches=new Map();
 let zoom=1, offsetX=0, offsetY=0, gesture=null;
+let mousePan=null;
+const historyButtons = document.querySelector('.art-actions');
 function applyView() {
   const maxX=Math.max(0,(surface.offsetWidth*zoom-stage.clientWidth)/2);
   const maxY=Math.max(0,(surface.offsetHeight*zoom-stage.clientHeight)/2);
   offsetX=Math.max(-maxX,Math.min(maxX,offsetX));
   offsetY=Math.max(-maxY,Math.min(maxY,offsetY));
   surface.style.transform='translate('+offsetX+'px,'+offsetY+'px) scale('+zoom+')';
+  $('resetView').hidden=zoom<=1;
+  $('viewScale').textContent=Math.round(zoom*100)+'%';
 }
 function resetView() {
+  endMousePan();
   touches.clear(); gesture=null; zoom=1; offsetX=0; offsetY=0; applyView();
 }
+$('resetView').onclick=resetView;
+function endMousePan() {
+  if(mousePan && stage.hasPointerCapture(mousePan.id)) stage.releasePointerCapture(mousePan.id);
+  mousePan=null;
+  stage.classList.remove('is-panning','pan-ready');
+}
+stage.addEventListener('wheel',e=>{
+  if(!(wideScreen.matches || document.body.classList.contains('focus')) || active || gesture || mousePan ||
+      e.ctrlKey || e.metaKey || !e.deltaY || e.target.closest('button')) return;
+  e.preventDefault();
+  const unit=e.deltaMode===1 ? 16 : e.deltaMode===2 ? stage.clientHeight : 1;
+  const next=Math.max(1,Math.min(4,zoom*Math.exp(-e.deltaY*unit*.0025)));
+  const box=stage.getBoundingClientRect();
+  const x=e.clientX-box.left-box.width/2, y=e.clientY-box.top-box.height/2;
+  offsetX=x-(x-offsetX)*next/zoom; offsetY=y-(y-offsetY)*next/zoom;
+  zoom=next; applyView();
+},{passive:false});
+document.addEventListener('keydown',e=>{
+  if(e.code!=='Space' || active || zoom<=1 || !stage.matches(':hover') || document.querySelector('dialog[open]') ||
+     e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,textarea,[contenteditable=true]')) return;
+  e.preventDefault();
+  stage.classList.add('pan-ready');
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space') endMousePan();});
+window.addEventListener('blur',endMousePan);
 function fingers() {
   const [a,b]=touches.values();
   const box=stage.getBoundingClientRect();
@@ -214,6 +244,13 @@ function fingers() {
     distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
 }
 stage.addEventListener('pointerdown',e=>{
+  if(e.target.closest('button'))return;
+  if(e.pointerType==='mouse' && e.button===0 && stage.classList.contains('pan-ready')) {
+    e.preventDefault(); e.stopPropagation();
+    mousePan={id:e.pointerId,x:e.clientX-offsetX,y:e.clientY-offsetY};
+    stage.classList.add('is-panning'); stage.setPointerCapture(e.pointerId);
+    return;
+  }
   if(e.pointerType!=='touch' || !(wideScreen.matches || document.body.classList.contains('focus')) || replying) return;
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(touches.size!==2)return;
@@ -222,6 +259,9 @@ stage.addEventListener('pointerdown',e=>{
   gesture={...fingers(),zoom,offsetX,offsetY};
 },true);
 stage.addEventListener('pointermove',e=>{
+  if(mousePan && e.pointerId===mousePan.id) {
+    offsetX=e.clientX-mousePan.x; offsetY=e.clientY-mousePan.y; applyView(); return;
+  }
   if(!touches.has(e.pointerId))return;
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(!gesture || touches.size!==2)return;
@@ -233,6 +273,9 @@ stage.addEventListener('pointermove',e=>{
   applyView();
 },true);
 for(const type of ['pointerup','pointercancel'])stage.addEventListener(type,e=>{
+  if(mousePan && e.pointerId===mousePan.id) {
+    mousePan=null; stage.classList.remove('is-panning');
+  }
   touches.delete(e.pointerId);
   if(touches.size<2)gesture=null;
 },true);
@@ -240,6 +283,18 @@ const wideScreen = matchMedia('(orientation: landscape), (hover: hover) and (poi
 let manualWideFocus = null;
 let portraitFocus = false;
 function setFocus(on) {
+  const compact=wideScreen.matches && on;
+  if(compact!==($('focusBrush').parentNode===$('focusRail'))) {
+    const turn=$('status').parentElement;
+    if(compact) {
+      $('focusRail').prepend(turn);
+      $('showTools').before($('focusBrush'),historyButtons);
+    } else {
+      $('round').before(turn);
+      $('focus').before($('focusBrush'));
+      document.querySelector('.art-foot').append(historyButtons);
+    }
+  }
   document.body.classList.toggle('focus',on);
   const label = wideScreen.matches ? '收起工具' : on ? '退出专注画布' : '专注画布';
   $('focus').setAttribute('aria-pressed',String(on));
@@ -275,8 +330,12 @@ function arrangeStudio() {
 function toggleFocus() {
   const on=!document.body.classList.contains('focus');
   if(wideScreen.matches) manualWideFocus=on;
+  const previousWidth=surface.offsetWidth;
   setFocus(on);
-  resetView();
+  if(wideScreen.matches && previousWidth && zoom>1) {
+    const scale=surface.offsetWidth/previousWidth;
+    offsetX*=scale; offsetY*=scale; applyView();
+  } else resetView();
   if(wideScreen.matches) (on ? $('showTools') : $('focus')).focus({preventScroll:true});
   window.scrollTo(0,0);
 }

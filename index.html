@@ -21,7 +21,9 @@
 </defs></svg>
 <div class="ambience" aria-hidden="true"></div>
 <div id="wideStage" hidden>
-  <button id="showTools" class="text-tool" aria-controls="studioControls" aria-label="展开画室工具"><svg><use href="#i-brush"/></svg>展开工具</button>
+  <div id="focusRail" role="group" aria-label="专注画布工具">
+  <button id="showTools" class="text-tool" aria-controls="studioControls" aria-label="展开画室工具"><svg><use href="#i-brush"/></svg>工具栏</button>
+  </div>
 </div>
 <div id="studioControls">
 <header><div class="bar">
@@ -35,7 +37,7 @@
       <div><h1 id="baseTitle">星夜</h1><p id="baseMeta"></p></div>
       <div class="canvas-tools"><button class="text-tool focus-only" id="focusBrush" aria-haspopup="dialog"><svg><use href="#i-brush"/></svg>画笔</button><button class="text-tool" id="focus" aria-label="专注画布" title="专注画布" aria-pressed="false"><svg><use href="#i-focus"/></svg><span id="focusText">专注</span></button></div>
     </div>
-    <div class="stage"><div class="surface"><canvas id="painting" width="1200" height="960" aria-label="互动绘画区，用手指、触控笔或鼠标绘画"></canvas></div></div>
+    <div class="stage"><div class="surface"><canvas id="painting" width="1200" height="960" aria-label="互动绘画区，用手指、触控笔或鼠标绘画"></canvas></div><button type="button" id="resetView" class="text-tool" title="还原到整幅画" aria-label="还原到整幅画" hidden><span id="viewScale"></span>还原全图</button></div>
     <div class="art-foot">
       <div class="duet"><img src="assets/vincent.jpg" alt=""><div><span class="turn" role="status"><b></b><span id="status">轮到你落笔</span></span><small id="round">已共绘 0 轮</small></div></div>
       <span class="zoomHint">双指缩放、移动</span><div class="art-actions"><button class="text-tool" id="undo" aria-label="撤销一轮" title="撤销一轮" disabled><svg><use href="#i-undo"/></svg>撤销</button><button class="text-tool" id="redo" aria-label="重做一轮" title="重做一轮" disabled><svg><use href="#i-redo"/></svg>重做</button></div>
@@ -64,7 +66,7 @@
 <dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle">一起画第一笔</h2><button class="icon" id="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
 <p>选一幅画，沿着云、花瓣或麦浪添一笔。抬手后，梵高会在附近顺着你的笔势回应。</p>
 <p>每幅作品都有自己的色板。你可以借用另一幅画的颜色，也可以点吸管，再轻点画布取色。</p>
-<p>切换底画会保留笔迹。专注模式可双指缩放、移动画布，每次撤销会收回一整轮。刷新本标签页会恢复画稿。要保留或分享成图，请保存 PNG。</p>
+<p>切换底画会保留笔迹。在专注或横屏画布上，双指可缩放、移动。电脑可用滚轮缩放，放大后按住空格拖动。点“还原全图”可回到原尺寸。每次撤销会收回一整轮。刷新本标签页会恢复画稿。要保留或分享成图，请保存 PNG。</p>
 <p><a id="museumLink" target="_blank" rel="noreferrer">查看馆藏原作 ↗</a></p></dialog>
 <dialog id="recordingDialog" aria-labelledby="recordingTitle">
   <div class="dialogHead"><h2 id="recordingTitle">配乐与授权</h2><form method="dialog"><button class="icon" aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
