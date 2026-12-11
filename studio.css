@@ -129,3 +129,38 @@ body.focus #firstStroke{display:none}
 button.score-label{padding:0;text-align:left;min-height:44px}
 .score-label strong:after{content:" ⓘ";font:13px system-ui;color:var(--gold)}
 #recordingDialog a{display:inline-flex;align-items:center;min-height:44px}
+
+/* In the wide studio the painting and its controls occupy independent columns. */
+body.wide-studio{
+  --dock-min:244px;
+  --safe-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --dock-width:clamp(var(--dock-min),calc(100% - var(--ratio,1.25) * var(--safe-height)),320px);
+  display:flex;height:100dvh;min-height:0;overflow:hidden;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+#wideStage{position:relative;flex:1;min-width:0;min-height:0}
+#wideStage .stage{
+  position:absolute;inset:0;overflow:hidden;touch-action:none;padding:0;border:0;border-radius:0;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+}
+#wideStage .surface{width:min(100%,calc(var(--ratio,1.25) * var(--safe-height)))}
+#showTools{display:none;position:absolute;right:8px;top:8px;z-index:1;border:1px solid var(--line);background:#202a24f5;color:var(--text)}
+.wide-studio.focus #showTools{display:inline-flex}
+.wide-studio #studioControls{
+  flex:0 0 var(--dock-width);min-width:0;overflow-y:auto;overscroll-behavior:contain;
+  border-left:1px solid var(--line);background:#1b221df0;scrollbar-width:thin;
+}
+.wide-studio.focus #studioControls{display:none}
+.wide-studio .bar,.wide-studio main{max-width:none;padding-inline:14px}
+.wide-studio .bar{height:auto;flex-wrap:wrap;gap:7px;padding-block:12px 9px}
+.wide-studio .brand{font-size:18px;gap:8px}.wide-studio .brand svg{width:31px;height:31px}
+.wide-studio .head-actions{gap:6px}
+.wide-studio .workspace{display:flex;flex-direction:column;align-items:stretch;gap:16px;padding:13px 0}
+.wide-studio .art-head{gap:4px;margin-bottom:8px}.wide-studio h1{font-size:24px}
+.wide-studio .art-head p{font-size:12px}.wide-studio .art-foot{flex-wrap:wrap;gap:3px;padding:0}
+.wide-studio .art-actions .text-tool{padding:0 6px}.wide-studio .duet img{width:29px;height:29px}
+.wide-studio .music-strip{flex-wrap:wrap;gap:4px}.wide-studio .score-label{flex:1 1 150px}
+.wide-studio .tools{order:1;align-self:stretch;padding:12px 10px}
+.wide-studio .tools .colors{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+.wide-studio .collection{order:2}.wide-studio .work{flex-basis:88px}
+.wide-studio .work img,.wide-studio .paper-thumb{height:52px}

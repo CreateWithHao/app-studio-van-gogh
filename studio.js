@@ -190,7 +190,7 @@ function fingers() {
     distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
 }
 stage.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch' || !document.body.classList.contains('focus') || replying) return;
+  if(e.pointerType!=='touch' || !(wideScreen.matches || document.body.classList.contains('focus')) || replying) return;
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(touches.size!==2)return;
   if(active)abortStroke({pointerId:active.id});
@@ -212,15 +212,58 @@ for(const type of ['pointerup','pointercancel'])stage.addEventListener(type,e=>{
   touches.delete(e.pointerId);
   if(touches.size<2)gesture=null;
 },true);
-window.addEventListener('resize',()=>{if(document.body.classList.contains('focus'))applyView();});
-function toggleFocus() {
-  const on=document.body.classList.toggle('focus');
-  resetView();
-  $('focus').setAttribute('aria-pressed',on); $('focus').title=on?'退出专注画布':'专注画布';
-  $('focusText').textContent=on?'退出':'专注';
-  $('focus').setAttribute('aria-label',$('focus').title); window.scrollTo(0,0);
+const wideScreen = matchMedia('(orientation: landscape), (hover: hover) and (pointer: fine) and (min-width: 761px)');
+let manualWideFocus = null;
+let portraitFocus = false;
+function setFocus(on) {
+  document.body.classList.toggle('focus',on);
+  const label = wideScreen.matches ? '收起工具' : on ? '退出专注画布' : '专注画布';
+  $('focus').setAttribute('aria-pressed',String(on));
+  $('focus').setAttribute('aria-label',label);
+  $('focus').title=label;
+  $('focusText').textContent=wideScreen.matches ? '收起工具' : on ? '退出' : '专注';
 }
+function fitWideTools() {
+  if(!document.body.classList.contains('wide-studio')) return;
+  const style=getComputedStyle(document.body);
+  const usableWidth=document.body.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  const room=usableWidth-$('wideStage').clientHeight*W/H;
+  const minimum=parseFloat(style.getPropertyValue('--dock-min'));
+  setFocus(manualWideFocus ?? (room < minimum));
+}
+function arrangeStudio() {
+  const wide = wideScreen.matches;
+  if(active) abortStroke({pointerId:active.id});
+  if(wide) portraitFocus=document.body.classList.contains('focus');
+  document.body.classList.toggle('wide-studio',wide);
+  $('wideStage').hidden=!wide;
+  if(wide) {
+    $('wideStage').prepend(stage);
+    manualWideFocus=null;
+    fitWideTools();
+  } else {
+    document.querySelector('.art-foot').before(stage);
+    setFocus(portraitFocus);
+  }
+  resetView();
+  window.scrollTo(0,0);
+}
+function toggleFocus() {
+  const on=!document.body.classList.contains('focus');
+  if(wideScreen.matches) manualWideFocus=on;
+  setFocus(on);
+  resetView();
+  if(wideScreen.matches) (on ? $('showTools') : $('focus')).focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+wideScreen.addEventListener('change',arrangeStudio);
+window.addEventListener('resize',()=>{
+  fitWideTools();
+  if(wideScreen.matches || document.body.classList.contains('focus'))applyView();
+});
 $('focus').onclick=toggleFocus;
+$('showTools').onclick=toggleFocus;
+if(wideScreen.matches) arrangeStudio();
 const toolPanel=document.querySelector('.tools');
 $('focusBrush').onclick=()=>{
   $('focusPanel').append(toolPanel);
@@ -315,7 +358,8 @@ async function selectBase(work) {
     W=Math.round(1400*Math.min(1,ratio));
     H=Math.round(W/ratio);
     canvas.width=buffer.width=W; canvas.height=buffer.height=H;
-    document.documentElement.style.setProperty('--ratio',ratio);
+    document.documentElement.style.setProperty('--ratio',W/H);
+    if(wideScreen.matches){fitWideTools();resetView();}
     document.querySelector('.ambience').style.setProperty('--art-image',img?'url('+work.image+')':'none');
     $('baseTitle').textContent=work.title;
     $('baseMeta').textContent=img ? work.year+' · '+work.museum : work.museum;

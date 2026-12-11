@@ -20,6 +20,10 @@
 <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l11-3v12M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
 </defs></svg>
 <div class="ambience" aria-hidden="true"></div>
+<div id="wideStage" hidden>
+  <button id="showTools" class="text-tool" aria-controls="studioControls" aria-label="展开画室工具"><svg><use href="#i-brush"/></svg>展开工具</button>
+</div>
+<div id="studioControls">
 <header><div class="bar">
 <div class="brand"><svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#e9b84a"/><g fill="none" stroke="#263c32" stroke-linecap="round"><path stroke-width="2.2" d="M7 27c1-12 17-23 27-15 9 8-9 23-17 18-7-5 5-17 11-14 6 3-3 12-7 9-1-1 1-4 4-5"/><path stroke-width="1.5" d="M6 21C13 9 23 6 31 9M9 32c8 7 23 0 28-10M15 36c9 2 17-3 21-7M9 27c3-11 18-20 23-13"/></g></svg><span>和梵高一起画画</span></div>
 <div class="head-actions"><button class="guide" id="guide" aria-label="使用指南"><svg><use href="#i-guide"/></svg><span>玩法</span></button><button class="save" id="save"><svg><use href="#i-save"/></svg>保存作品</button></div>
@@ -56,6 +60,7 @@
     <div class="size"><div class="label"><label for="width">笔刷大小</label><output id="sizeValue" for="width">24 px</output></div><input type="range" id="width" min="5" max="40" value="24"></div>
   </aside>
 </div></main>
+</div>
 <dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle">一起画第一笔</h2><button class="icon" id="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
 <p>选一幅画，沿着云、花瓣或麦浪添一笔。抬手后，梵高会在附近顺着你的笔势回应。</p>
 <p>每幅作品都有自己的色板。你可以借用另一幅画的颜色，也可以点吸管，再轻点画布取色。</p>
