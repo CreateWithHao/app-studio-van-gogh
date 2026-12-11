@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171b19"><title>和梵高一起画画 · 共绘画室</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e9b84a'/%3E%3Cpath d='M5 20C8 4 33 3 25 18S4 25 12 15s13-4 7 1' fill='none' stroke='%23263c32' stroke-width='2'/%3E%3C/svg%3E"><link rel="stylesheet" href="studio.css"><script src="brush.js" defer></script><script src="artworks.js" defer></script><script src="music-tracks.js" defer></script><script src="studio.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></symbol>
+<symbol id="i-guide" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 5-6 5 6 5M4 10h10a6 6 0 0 1 0 12" transform="translate(0 -2)"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><use href="#i-undo" transform="translate(24 0) scale(-1 1)"/></symbol>
+<symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+<symbol id="i-frame" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="m4 17 5-6 4 4 3-3 4 5"/><circle cx="15" cy="8.5" r="1"/></symbol>
+<symbol id="i-brush" viewBox="0 0 24 24"><path d="m9 14 8.8-10a1.8 1.8 0 0 1 2.7 2.4L12 17zM9 14c-5-1-3 6-7 6 5 2 11 0 10-4"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15l-4-4m5 12H5l4 4"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="i-drop" viewBox="0 0 24 24"><path d="m14 7 4-4a2 2 0 0 1 3 3l-4 4M12 5l7 7m-5-5L5 16l-2 5 5-2 9-9"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l11-3v12M9 9l11-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
+</defs></svg>
+<div class="ambience" aria-hidden="true"></div>
+<header><div class="bar">
+<div class="brand"><svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#e9b84a"/><g fill="none" stroke="#263c32" stroke-linecap="round"><path stroke-width="2.2" d="M7 27c1-12 17-23 27-15 9 8-9 23-17 18-7-5 5-17 11-14 6 3-3 12-7 9-1-1 1-4 4-5"/><path stroke-width="1.5" d="M6 21C13 9 23 6 31 9M9 32c8 7 23 0 28-10M15 36c9 2 17-3 21-7M9 27c3-11 18-20 23-13"/></g></svg><span>和梵高一起画画</span></div>
+<div class="head-actions"><button class="guide" id="guide" aria-label="使用指南"><svg><use href="#i-guide"/></svg><span>玩法</span></button><button class="save" id="save"><svg><use href="#i-save"/></svg>保存作品</button></div>
+</div></header>
+<main>
+<div class="workspace">
+  <section class="art" aria-label="共创画布">
+    <div class="art-head">
+      <div><h1 id="baseTitle">星夜</h1><p id="baseMeta"></p></div>
+      <div class="canvas-tools"><button class="text-tool focus-only" id="focusBrush" aria-haspopup="dialog"><svg><use href="#i-brush"/></svg>画笔</button><button class="text-tool" id="focus" aria-label="专注画布" title="专注画布" aria-pressed="false"><svg><use href="#i-focus"/></svg><span id="focusText">专注</span></button></div>
+    </div>
+    <div class="stage"><div class="surface"><canvas id="painting" width="1200" height="960" aria-label="互动绘画区，用手指、触控笔或鼠标绘画"></canvas></div></div>
+    <div class="art-foot">
+      <div class="duet"><img src="assets/vincent.jpg" alt=""><div><span class="turn" role="status"><b></b><span id="status">轮到你落笔</span></span><small id="round">已共绘 0 轮</small></div></div>
+      <span class="zoomHint">双指缩放、移动</span><div class="art-actions"><button class="text-tool" id="undo" aria-label="撤销一轮" title="撤销一轮" disabled><svg><use href="#i-undo"/></svg>撤销</button><button class="text-tool" id="redo" aria-label="重做一轮" title="重做一轮" disabled><svg><use href="#i-redo"/></svg>重做</button></div>
+    </div>
+    <p id="firstStroke"></p>
+    <div id="musicStrip" class="music-strip" hidden>
+      <button type="button" class="score-label" id="scoreInfo" aria-haspopup="dialog" aria-label="查看配乐和录音授权"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-music"/></svg><span><strong id="scoreName"></strong><small id="scoreDescription"></small></span></button>
+      <button id="musicToggle" type="button" aria-pressed="false">播放配乐</button>
+    </div>
+    <audio id="soundtrack" loop preload="none"></audio>
+  </section>
+  <section class="collection" aria-label="选择画作">
+    <div class="section-title"><h2>选择画作</h2><small id="workCount"></small></div>
+    <div class="film" id="gallery"></div>
+  </section>
+  <aside class="tools">
+    <div class="section-title palette-title"><h2>画作色板</h2><button class="text-tool eyedropper" id="pick" aria-label="画布取色" aria-pressed="false" title="画布取色"><svg><use href="#i-drop"/></svg>取色</button></div>
+    <select id="paletteSource" aria-label="选择取色作品"></select>
+    <div class="colors" id="colors"></div>
+    <div class="current"><span class="ink-dot"></span><output id="colorName"></output><span class="hex" id="hex"></span></div>
+    <div class="group"><div class="section-title"><h2>笔触</h2></div><div class="brushes" id="brushes"></div></div>
+    <div class="size"><div class="label"><label for="width">笔刷大小</label><output id="sizeValue" for="width">24 px</output></div><input type="range" id="width" min="5" max="40" value="24"></div>
+  </aside>
+</div></main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle">一起画第一笔</h2><button class="icon" id="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+<p>选一幅画，沿着云、花瓣或麦浪添一笔。抬手后，梵高会在附近顺着你的笔势回应。</p>
+<p>每幅作品都有自己的色板。你可以借用另一幅画的颜色，也可以点吸管，再轻点画布取色。</p>
+<p>切换底画会保留笔迹。专注模式可双指缩放、移动画布，每次撤销会收回一整轮。刷新本标签页会恢复画稿。要保留或分享成图，请保存 PNG。</p>
+<p><a id="museumLink" target="_blank" rel="noreferrer">查看馆藏原作 ↗</a></p></dialog>
+<dialog id="recordingDialog" aria-labelledby="recordingTitle">
+  <div class="dialogHead"><h2 id="recordingTitle">配乐与授权</h2><form method="dialog"><button class="icon" aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
+  <p><strong id="recordingName"></strong><br><span id="recordingArtist"></span></p>
+  <p id="recordingRights"></p>
+  <p><a id="recordingPage" target="_blank" rel="noreferrer">查看录音发布与授权说明 ↗</a><br><a id="recordingFile" target="_blank" rel="noreferrer">查看原始音频 ↗</a></p>
+</dialog>
+<dialog id="brushDialog" aria-label="画笔与色板"><div id="focusPanel"></div><div class="dialog-actions"><button id="focusSave" class="text-tool"><svg><use href="#i-save"/></svg>保存作品</button><button id="backToCanvas" class="return-button">继续画画</button></div></dialog>
+<div id="notice" role="status"></div>
+</body></html>
