@@ -31,7 +31,7 @@ function brush(target, stroke, points = stroke.points) {
   target.save();
   target.translate((W-stroke.canvasW*scale)/2, (H-stroke.canvasH*scale)/2);
   target.scale(scale,scale);
-  VGBrush.draw(target, points, stroke.color, stroke.width, stroke.seed, stroke.mode);
+  VGBrush.draw(target, points, stroke.color, stroke.width, stroke.seed, stroke.mode, stroke.texture);
   target.restore();
 }
 function preview() {
@@ -99,12 +99,32 @@ function abortStroke(e) {
 }
 canvas.onpointercancel = abortStroke;
 canvas.onlostpointercapture = abortStroke;
+// Read the existing paint under seven evenly spaced parts of the reply. A median
+// patch resists isolated bright canvas flecks without reading the whole bitmap.
+function sampleGround(points) {
+  const samples=[];
+  for(let i=0;i<7;i++){
+    const pt=points[Math.round((points.length-1)*i/6)];
+    const x=Math.max(0,Math.min(W-5,Math.round(pt.x)-2));
+    const y=Math.max(0,Math.min(H-5,Math.round(pt.y)-2));
+    const {data}=committed.getImageData(x,y,5,5);
+    const rgb=[0,0,0];
+    for(let k=0;k<data.length;k+=4){
+      rgb[0]+=data[k];rgb[1]+=data[k+1];rgb[2]+=data[k+2];
+    }
+    samples.push(rgb.map(v=>Math.round(v/25)));
+  }
+  const brightness=rgb=>.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
+  samples.sort((a,b)=>brightness(a)-brightness(b));
+  return samples[3];
+}
 canvas.onpointerup = e => {
   if(!active || active.id !== e.pointerId) return;
   append(e); cancelAnimationFrame(frame); frame=0;
   const user = active; active = null; replying = true; future.length=0;
+  const paint={palette:base.colors || works.find(work=>work.id===$('paletteSource').value).colors,sampleGround};
+  const partner=VGBrush.reply(user.points,user.color,user.width,user.seed,user.mode,W,H,paint);
   brush(committed,user); preview(); controls();
-  const partner = VGBrush.reply(user.points,user.color,user.width,user.seed,user.mode,W,H);
   partner.canvasW = W; partner.canvasH = H;
   const travel=partner.points.reduce((distance,pt,i,pts)=>i===0 ? 0 :
     distance+Math.hypot(pt.x-pts[i-1].x,pt.y-pts[i-1].y),0);

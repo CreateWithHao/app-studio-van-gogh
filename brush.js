@@ -55,14 +55,106 @@
     };
   }
 
-  function draw(ctx, points, color, width, seed, mode = 'oil') {
+  // OKLab keeps comparisons between pale yellow, dark blue and neutral paint perceptual.
+  function lab(rgb) {
+    const [r,g,b] = rgb.map(v => v <= 10.31475 ? v / 3294.6 : ((v / 255 + .055) / 1.055) ** 2.4);
+    const l = Math.cbrt(.4122214708*r + .5363325363*g + .0514459929*b);
+    const m = Math.cbrt(.2119034982*r + .6806995451*g + .1073969566*b);
+    const s = Math.cbrt(.0883024619*r + .2817188376*g + .6299787005*b);
+    return {L:.2104542553*l + .793617785*m - .0040720468*s,
+      a:1.9779984951*l - 2.428592205*m + .4505937099*s,
+      b:.0259040371*l + .7827717662*m - .808675766*s};
+  }
+
+  const hexColor = rgb => '#' + rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+
+  function replyPaint(color, palette, ground) {
+    const user=pigment(color), ink=lab(user), paper=lab(ground);
+    const tones=palette.map(([,hex])=>{const rgb=pigment(hex);return {rgb,...lab(rgb)};});
+    // Close values need separation. Already distinct marks can echo in a nearer value.
+    const gap=ink.L-paper.L;
+    const desired=Math.abs(gap)<.18 ? paper.L+(paper.L<.58 ? .23 : -.23) : ink.L-Math.sign(gap)*.07;
+    function closest(target, value, contrast) {
+      let best=tones[0], bestScore=Infinity;
+      for(const tone of tones) {
+        const hueDistance=Math.hypot(tone.a-target.a,tone.b-target.b);
+        const score=1.45*hueDistance+Math.abs(tone.L-value)
+          + contrast*Math.max(0,.19-Math.abs(tone.L-paper.L));
+        if(score<bestScore){best=tone;bestScore=score;}
+      }
+      return best;
+    }
+    const localHue={a:.72*ink.a+.28*paper.a,b:.72*ink.b+.28*paper.b};
+    const companion=closest(localHue,clamp(desired,.08,.94),1.6);
+    const rgb=mix(companion.rgb,user,.22);
+    const body=lab(rgb);
+    const light=closest(body,Math.min(.97,body.L+.22),0);
+    const dark=closest(body,Math.max(.04,body.L-.22),0);
+    return {color:hexColor(rgb),texture:{
+      light:hexColor(mix(light.rgb,[255,249,227],.22)),
+      dark:hexColor(mix(dark.rgb,[25,29,37],.20))
+    }};
+  }
+
+  // The load of paint travels with the brush. Its ridges follow the curve
+  // continuously instead of restarting at every stamp.
+  function paintRibbon(ctx, marks, color, width, seed, mode, texture) {
+    const at=sampler(marks), length=marks[marks.length-1].d;
+    const steps=Math.max(2,Math.ceil(length/Math.max(1.5,width*.23)));
+    const nodes=[];
+    for(let i=0;i<=steps;i++) nodes.push(at(length*i/steps));
+    const phase=randomFrom(seed)()*Math.PI*2;
+    const edge=(pt,k)=>[pt.x+pt.nx*pt.radius*k,pt.y+pt.ny*pt.radius*k];
+    for(let i=0;i<nodes.length;i++) {
+      const pt=nodes[i], prev=nodes[Math.max(0,i-1)], next=nodes[Math.min(steps,i+1)];
+      const dx=next.x-prev.x, dy=next.y-prev.y, magnitude=Math.hypot(dx,dy)||1;
+      pt.nx=-dy/magnitude; pt.ny=dx/magnitude;
+      const t=i/steps;
+      // Saved pressure includes the tender entry and lifted tip of the reply.
+      pt.radius=width*(.10+.56*pt.p)*(.96+.04*Math.sin(phase+length*t/width*1.8));
+    }
+    ctx.save();
+    ctx.fillStyle=color;ctx.beginPath();
+    for(let i=0;i<=steps;i++) {
+      const xy=edge(nodes[i],-1);
+      if(i===0)ctx.moveTo(...xy);else ctx.lineTo(...xy);
+    }
+    for(let i=steps;i>=0;i--)ctx.lineTo(...edge(nodes[i],1));
+    ctx.closePath();ctx.fill();
+    const random=randomFrom(seed);
+    const ribs=Math.max(5,Math.min(16,Math.round(width*.48)));
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(let j=0;j<ribs;j++){
+      const lane=-.94+1.88*(j+.35*random())/ribs;
+      const wave=phase+random()*Math.PI*2;
+      const start=Math.floor(steps*.09*random()), end=steps-Math.floor(steps*.10*random());
+      ctx.strokeStyle=j%3===0 ? texture.dark : texture.light;
+      ctx.globalAlpha=.26+random()*.54;
+      ctx.lineWidth=Math.max(.55,width*(.027+.028*random()));
+      ctx.beginPath();
+      for(let i=start;i<=end;i++){
+        const wiggle=(mode==='swirl' ? .11 : .055)*Math.sin(wave+i/steps*4.5);
+        const xy=edge(nodes[i],lane+wiggle);
+        if(i===start)ctx.moveTo(...xy);else ctx.lineTo(...xy);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function draw(ctx, points, color, width, seed, mode = 'oil', texture) {
     if (!points.length || !(width > 0)) return;
     const marks = measure(points);
     const length = marks[marks.length - 1].d;
+    if(texture && mode!=='dash' && length>0) {
+      paintRibbon(ctx,marks,color,width,seed,mode,texture);
+      return;
+    }
     const at = sampler(marks);
     const random = randomFrom(seed);
     const rgb = pigment(color);
-    const lights = [255, 236, 170], darks = [27, 40, 55];
+    const lights = texture ? pigment(texture.light) : [255, 236, 170];
+    const darks = texture ? pigment(texture.dark) : [27, 40, 55];
     const shades = [-0.45, -0.24, -0.09, 0, 0.13, 0.29, 0.49].map(t =>
       'rgb(' + mix(rgb, t < 0 ? darks : lights, Math.abs(t)).join(',') + ')'
     );
@@ -111,7 +203,7 @@
     ctx.restore();
   }
 
-  function reply(points, color, width, seed, mode, W, H) {
+  function reply(points, color, width, seed, mode, W, H, paint) {
     const random = randomFrom(seed ^ 0xafe277);
     const marks = measure(points.length ? points : [{ x: W / 2, y: H / 2 }]);
     const length = marks[marks.length - 1].d;
@@ -159,13 +251,10 @@
     const shiftX = clamp(0, margin - Math.min(...xs), W - margin - Math.max(...xs));
     const shiftY = clamp(0, margin - Math.min(...ys), H - margin - Math.max(...ys));
     for (const pt of response) { pt.x += shiftX; pt.y += shiftY; }
-    const rgb = pigment(color);
-    const warm = rgb[0] >= rgb[2];
-    const accent = warm ? [255, 210, 90] : [75, 167, 184];
-    const tone = mix(rgb, accent, 0.28 + random() * 0.37);
+    const finish=paint ? replyPaint(color,paint.palette,paint.sampleGround(response)) : {color};
     return {
       points: response,
-      color: '#' + tone.map(v => v.toString(16).padStart(2, '0')).join(''),
+      ...finish,
       width: width * (0.83 + random() * 0.28),
       seed: Math.floor(random() * 4294967296),
       mode
