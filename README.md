@@ -2,7 +2,7 @@
 
 在《星夜》里绕一颗星画一道弧。抬手后，“梵高”会沿着这道弧的走向，在附近添上一笔。每一轮由人和程序各画一笔。可以在手机上继续画、放大看笔触，或把合画保存成 PNG。
 
-**[打开画室](https://createwithhao.github.io/app-van-gogh-studio/)** · [从空白画布开始](https://createwithhao.github.io/app-van-gogh-studio/#blank) · [研发复盘与下一位艺术家](./DEVELOPMENT.md)
+**[打开画室](https://createwithhao.github.io/app-studio-van-gogh/)** · [从空白画布开始](https://createwithhao.github.io/app-studio-van-gogh/#blank) · [研发复盘与下一位艺术家](./DEVELOPMENT.md)
 
 ## 进入画室
 
