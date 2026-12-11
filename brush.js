@@ -114,35 +114,48 @@
   function reply(points, color, width, seed, mode, W, H) {
     const random = randomFrom(seed ^ 0xafe277);
     const marks = measure(points.length ? points : [{ x: W / 2, y: H / 2 }]);
-    const at = sampler(marks);
     const length = marks[marks.length - 1].d;
     const side = Math.min(W, H);
-    const span = clamp(length * (0.55 + random() * 0.27), side * 0.046, side * 0.26);
-    const end = length * (0.7 + random() * 0.3);
+    const gap = Math.min(side * 0.06, Math.max(width * 1.35, side * 0.014));
+    const span = clamp(length * (0.64 + random() * 0.18), gap * 2.5, side * 0.32);
+    const end = length * (0.87 + random() * 0.13);
     const start = Math.max(0, end - span);
-    const anchor = at(start);
-    const angle = length > 0 ? anchor.angle : random() * Math.PI * 2;
-    const nx = -Math.sin(angle), ny = Math.cos(angle);
-    const gap = Math.min(side * 0.09, Math.max(width * 1.38, side * 0.019));
-    const margin = Math.min(width, side * 0.05);
-    let sign = random() > 0.5 ? 1 : -1;
-    if (anchor.x + nx * gap * sign < margin || anchor.x + nx * gap * sign > W - margin ||
-        anchor.y + ny * gap * sign < margin || anchor.y + ny * gap * sign > H - margin) sign *= -1;
-    const response = [];
-    // Echo the contour in a local parallel arc. A tap becomes a short curl.
+    const traced = end - start;
+    const direction = random() * Math.PI * 2;
+    const preferredSide = random() < 0.5 ? -1 : 1;
+    const shoulder = mode === 'swirl' ? 0.68 : mode === 'dash' ? 0.18 : 0.4;
+    const margin = Math.min(width * 1.1, side * 0.06);
     const steps = Math.max(12, Math.ceil(span / 3));
+    const at = sampler(marks), behind = sampler(marks), ahead = sampler(marks);
+    const frames = [];
+    let leftOverflow = 0, rightOverflow = 0;
+    function overflow(x, y) {
+      return Math.max(0, margin-x, x-W+margin) + Math.max(0, margin-y, y-H+margin);
+    }
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, arch = Math.sin(Math.PI * t);
-      const pt = at(start + (end - start) * t);
-      const bend = sign * gap * (0.76 + (mode === 'swirl' ? 1.04 : 0.63) * arch);
-      const extension = (span - (end - start)) * t;
-      const x = pt.x + nx * bend + Math.cos(angle) * extension;
-      const y = pt.y + ny * bend + Math.sin(angle) * extension;
-      response.push({ x, y, p: 0.35 + 0.48 * arch });
+      const d = start + traced * t;
+      const pt = at(d);
+      // Averaging the tangent over a brush-sized interval follows curves and
+      // softens abrupt reversals, where a unit normal would flip in one step.
+      const lo = Math.max(0, d - gap), hi = Math.min(length, d + gap);
+      const a = behind(lo), b = ahead(hi);
+      const tx = hi > lo ? (b.x - a.x) / (hi - lo) : Math.cos(direction);
+      const ty = hi > lo ? (b.y - a.y) / (hi - lo) : Math.sin(direction);
+      // A tap or tiny flick opens into a short, tapered comma.
+      const advance = (span - traced) * t;
+      const x = pt.x + tx * advance, y = pt.y + ty * advance;
+      const offset = gap * (0.84 + shoulder * arch + 0.16 * t);
+      const dx = -ty * offset, dy = tx * offset;
+      const pressure = (0.3 + 0.7 * (pt.p ?? 0.5)) * (0.35 + 0.65 * arch);
+      frames.push({x, y, dx, dy, p:pressure});
+      leftOverflow += overflow(x + dx, y + dy);
+      rightOverflow += overflow(x - dx, y - dy);
     }
-    // Slide the whole stroke back onto the paper at an edge or corner.
-    // Clamping each point separately can flatten a curved reply into a dot.
-    const xs = response.map(p => p.x), ys = response.map(p => p.y);
+    // Choose the side using the entire gesture, including a bend near an edge.
+    const sign = leftOverflow === rightOverflow ? preferredSide : leftOverflow < rightOverflow ? 1 : -1;
+    const response = frames.map(({x,y,dx,dy,p}) => ({x:x+sign*dx,y:y+sign*dy,p}));
+    const xs = response.map(pt => pt.x), ys = response.map(pt => pt.y);
     const shiftX = clamp(0, margin - Math.min(...xs), W - margin - Math.max(...xs));
     const shiftY = clamp(0, margin - Math.min(...ys), H - margin - Math.max(...ys));
     for (const pt of response) { pt.x += shiftX; pt.y += shiftY; }

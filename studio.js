@@ -106,11 +106,15 @@ canvas.onpointerup = e => {
   brush(committed,user); preview(); controls();
   const partner = VGBrush.reply(user.points,user.color,user.width,user.seed,user.mode,W,H);
   partner.canvasW = W; partner.canvasH = H;
+  const travel=partner.points.reduce((distance,pt,i,pts)=>i===0 ? 0 :
+    distance+Math.hypot(pt.x-pts[i-1].x,pt.y-pts[i-1].y),0);
+  const duration=Math.max(260,Math.min(800,210+travel*1.55));
   const start = performance.now();
   pendingTurn = [user,partner];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function respond(now) {
-    const progress = reduced ? 1 : Math.max(0, Math.min(1,(now-start-160)/560));
+    const elapsed=reduced ? 1 : Math.max(0,Math.min(1,(now-start-100)/duration));
+    const progress=elapsed*elapsed*(3-2*elapsed);
     if(progress < 1) {
       ctx.drawImage(buffer,0,0);
       if(progress>0) {
