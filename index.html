@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#151d29"><title>和梵高一起画画 · 共绘画室</title>
+<meta name="theme-color" content="#151d29"><title data-zh="和梵高一起画画 · 共绘画室">Paint with Van Gogh · CreateWithHao.com</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e9b84a'/%3E%3Cpath d='M5 20C8 4 33 3 25 18S4 25 12 15s13-4 7 1' fill='none' stroke='%23263c32' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="studio.css?v=3">
-<script src="brush.js?v=3" defer></script>
+<link rel="stylesheet" href="studio.css?v=4">
+<script src="brush.js?v=4" defer></script>
 <script src="artworks.js" defer></script>
 <script src="music-tracks.js" defer></script>
-<script src="studio.js?v=3" defer></script>
+<script src="english-art.js?v=4" defer></script>
+<script src="studio.js?v=4" defer></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -32,82 +33,83 @@
 </defs></svg>
 <div class="ambience" aria-hidden="true"></div>
 <div id="wideStage" hidden>
-  <div id="focusRail" role="group" aria-label="专注画布工具">
-  <button id="showTools" class="text-tool" aria-controls="studioControls" aria-label="展开画室工具"><svg><use href="#i-focus"/></svg>展开</button>
-  <button id="moveRail" class="icon" aria-label="左右移动工具栏" title="左右移动工具栏"><svg><use href="#i-swap"/></svg></button>
+  <div id="focusRail" role="group" aria-label="Focus tools" data-zh-aria-label="专注画布工具">
+  <button id="showTools" class="text-tool" aria-controls="studioControls" aria-label="Show studio tools" data-zh-aria-label="展开画室工具"><svg><use href="#i-focus"/></svg><span data-zh="展开">Tools</span></button>
+  <button id="moveRail" class="icon" aria-label="Move tools to the other side" data-zh-aria-label="左右移动工具栏" title="Move tools to the other side" data-zh-title="左右移动工具栏"><svg><use href="#i-swap"/></svg></button>
   </div>
 </div>
 <div id="studioControls">
 <header>
-  <div class="brand"><svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#e9b84a"/><g fill="none" stroke="#263c32" stroke-linecap="round"><path stroke-width="2.2" d="M7 27c1-12 17-23 27-15 9 8-9 23-17 18-7-5 5-17 11-14 6 3-3 12-7 9-1-1 1-4 4-5"/><path stroke-width="1.5" d="M6 21C13 9 23 6 31 9M9 32c8 7 23 0 28-10M15 36c9 2 17-3 21-7M9 27c3-11 18-20 23-13"/></g></svg><span>和梵高一起画画</span></div>
+  <div class="brand"><svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#e9b84a"/><g fill="none" stroke="#263c32" stroke-linecap="round"><path stroke-width="2.2" d="M7 27c1-12 17-23 27-15 9 8-9 23-17 18-7-5 5-17 11-14 6 3-3 12-7 9-1-1 1-4 4-5"/><path stroke-width="1.5" d="M6 21C13 9 23 6 31 9M9 32c8 7 23 0 28-10M15 36c9 2 17-3 21-7M9 27c3-11 18-20 23-13"/></g></svg><div><span data-zh="和梵高一起画画">Paint with Van Gogh</span><a class="credit" href="https://CreateWithHao.com/" target="_blank" rel="noopener noreferrer">CreateWithHao.com</a></div></div>
   <div class="head-actions">
-    <button class="icon" id="guide" aria-label="使用指南" title="使用指南"><svg><use href="#i-help"/></svg></button>
-    <button class="text-tool" id="sketchbook" aria-label="我的画夹" title="我的画夹"><svg><use href="#i-album"/></svg><span>画夹</span></button>
-    <button class="save" id="save" aria-label="保存作品" title="保存 PNG"><svg><use href="#i-save"/></svg>保存</button>
+    <button id="language" lang="zh-CN" aria-label="切换到中文">中文</button>
+    <button class="icon" id="guide" aria-label="How to paint" data-zh-aria-label="使用指南" title="How to paint" data-zh-title="使用指南"><svg><use href="#i-help"/></svg></button>
+    <button class="text-tool" id="sketchbook" aria-label="My sketchbook" data-zh-aria-label="我的画夹" title="My sketchbook" data-zh-title="我的画夹"><svg><use href="#i-album"/></svg><span data-zh="画夹">Sketchbook</span></button>
+    <button class="save" id="save" aria-label="Save painting" data-zh-aria-label="保存作品" title="Save PNG" data-zh-title="保存 PNG"><svg><use href="#i-save"/></svg><span data-zh="保存">Save</span></button>
   </div>
 </header>
 <main class="workspace">
-  <section class="art" aria-label="共创画布">
+  <section class="art" aria-label="Shared canvas" data-zh-aria-label="共创画布">
     <div class="art-head">
       <div class="work-info">
-        <h1 id="baseTitle">星夜</h1>
+        <h1 id="baseTitle"></h1>
         <p id="baseMeta"></p>
       </div>
       <div class="canvas-tools">
-        <button id="openGallery" class="text-tool" aria-haspopup="dialog"><svg><use href="#i-frame"/></svg>换画</button>
-        <button id="focusBrush" class="text-tool focus-only" aria-haspopup="dialog"><i class="ink-dot"></i>画笔</button>
-        <button id="focus" class="text-tool" aria-label="专注画布" title="专注画布" aria-pressed="false"><svg><use href="#i-focus"/></svg><span id="focusText">专注</span></button>
+        <button id="openGallery" class="text-tool" aria-haspopup="dialog"><svg><use href="#i-frame"/></svg><span data-zh="换画">Gallery</span></button>
+        <button id="focusBrush" class="text-tool focus-only" aria-haspopup="dialog"><i class="ink-dot"></i><span data-zh="画笔">Brush</span></button>
+        <button id="focus" class="text-tool" aria-label="Focus mode" data-zh-aria-label="专注画布" title="Focus mode" data-zh-title="专注画布" aria-pressed="false"><svg><use href="#i-focus"/></svg><span id="focusText"></span></button>
       </div>
     </div>
     <div class="stage">
-      <div class="surface"><canvas id="painting" width="1200" height="960" aria-label="互动绘画区，用手指、触控笔或鼠标绘画"></canvas></div>
-      <button type="button" id="resetView" class="text-tool float" title="还原到整幅画" aria-label="还原到整幅画" hidden><span id="viewScale"></span>还原全图</button>
-      <button type="button" id="endPreview" class="text-tool float" hidden><svg><use href="#i-back"/></svg><span id="previewLabel"></span></button>
-      <button type="button" id="cancelPick" class="text-tool float" hidden>取消取色</button>
+      <div class="surface"><canvas id="painting" width="1200" height="960" aria-label="Paint with a finger, stylus, mouse or trackpad" data-zh-aria-label="互动绘画区，用手指、触控笔或鼠标绘画"></canvas></div>
+      <button type="button" id="resetView" class="text-tool float" title="Fit painting to screen" data-zh-title="还原到整幅画" aria-label="Fit painting to screen" data-zh-aria-label="还原到整幅画" hidden><span id="viewScale"></span><span data-zh="还原全图">Reset view</span></button>
+      <button type="button" id="endPreview" class="text-tool float" hidden><svg><use href="#i-back"/></svg><span id="previewLabel" data-zh="返回共绘">Back to painting</span></button>
+      <button type="button" id="cancelPick" class="text-tool float" hidden><span data-zh="取消取色">Cancel picker</span></button>
     </div>
     <div class="art-foot">
       <div class="duet">
         <img src="assets/vincent.jpg" alt="">
         <div>
-          <span class="turn" role="status"><b></b><span id="status">轮到你落笔</span></span>
-          <small id="round">已共绘 0 轮</small>
+          <span class="turn" role="status"><b></b><span id="status"></span></span>
+          <small id="round"></small>
         </div>
       </div>
       <div class="art-actions">
-        <button class="text-tool" id="undo" aria-label="撤销一轮" title="撤销一轮" disabled><svg><use href="#i-undo"/></svg>撤销</button>
-        <button class="text-tool" id="redo" aria-label="重做一轮" title="重做一轮" disabled><svg><use href="#i-redo"/></svg>重做</button>
+        <button class="text-tool" id="undo" aria-label="Undo a round" data-zh-aria-label="撤销一轮" title="Undo a round" data-zh-title="撤销一轮" disabled><svg><use href="#i-undo"/></svg><span data-zh="撤销">Undo</span></button>
+        <button class="text-tool" id="redo" aria-label="Redo a round" data-zh-aria-label="重做一轮" title="Redo a round" data-zh-title="重做一轮" disabled><svg><use href="#i-redo"/></svg><span data-zh="重做">Redo</span></button>
       </div>
     </div>
     <div class="steps">
       <p id="firstStroke"></p>
       <div id="review" hidden>
-        <button class="text-tool" id="compare"><svg><use href="#i-eye"/></svg>看原画</button>
-        <button class="text-tool" id="replay"><svg><use href="#i-play"/></svg>回放</button>
-        <button class="text-tool" id="newWork"><svg><use href="#i-plus"/></svg>新画</button>
+        <button class="text-tool" id="compare"><svg><use href="#i-eye"/></svg><span data-zh="看原画">Original</span></button>
+        <button class="text-tool" id="replay"><svg><use href="#i-play"/></svg><span id="replayLabel">Replay</span></button>
+        <button class="text-tool" id="newWork"><svg><use href="#i-plus"/></svg><span data-zh="新画">New</span></button>
       </div>
     </div>
   </section>
-  <aside class="tools" aria-label="调色与画笔">
+  <aside class="tools" aria-label="Colors and brushes" data-zh-aria-label="调色与画笔">
     <div class="palette-head">
       <div class="select-box">
-        <select id="paletteSource" aria-label="选择取色作品"></select>
+        <select id="paletteSource" aria-label="Choose a palette" data-zh-aria-label="选择取色作品"></select>
         <svg><use href="#i-down"/></svg>
       </div>
-      <button class="text-tool" id="pick" aria-label="画布取色" aria-pressed="false" title="画布取色"><svg><use href="#i-drop"/></svg>取色</button>
+      <button class="text-tool" id="pick" aria-label="Pick a color from the canvas" data-zh-aria-label="画布取色" aria-pressed="false" title="Pick a color from the canvas" data-zh-title="画布取色"><svg><use href="#i-drop"/></svg><span data-zh="取色">Pick</span></button>
     </div>
     <div class="colors" id="colors"></div>
     <div class="current"><i class="ink-dot"></i><output id="colorName"></output><span id="hex"></span></div>
-    <div class="brushes" id="brushes" aria-label="选择笔触"></div>
+    <div class="brushes" id="brushes" aria-label="Choose a brush" data-zh-aria-label="选择笔触"></div>
     <div class="size">
-      <label for="width">粗细</label>
+      <label for="width"><span data-zh="粗细">Size</span></label>
       <input type="range" id="width" min="5" max="40" value="24">
       <output id="sizeValue" for="width">24 px</output>
     </div>
   </aside>
   <div id="musicStrip" class="music-strip" hidden>
-    <button id="musicToggle" type="button" aria-label="播放配乐" aria-pressed="false"><svg><use href="#i-play"/></svg></button>
-    <button type="button" class="score-label" id="scoreInfo" aria-haspopup="dialog" aria-label="查看配乐和录音授权">
-      <span><strong id="scoreName"></strong><small id="scoreDescription"></small></span>
+    <button id="musicToggle" type="button" aria-label="Play music" data-zh-aria-label="播放配乐" aria-pressed="false"><svg><use href="#i-play"/></svg></button>
+    <button type="button" class="score-label" id="scoreInfo" aria-haspopup="dialog" aria-label="Music and recording credits" data-zh-aria-label="查看配乐和录音授权">
+      <span><strong id="scoreName"></strong><small id="scoreCredits" data-zh="录音与演奏信息">Recording credits</small><small id="scoreDescription"></small></span>
       <svg><use href="#i-music"/></svg>
     </button>
   </div>
@@ -115,16 +117,16 @@
 </main>
 </div>
 <dialog id="galleryDialog" aria-labelledby="galleryTitle">
-  <div class="dialogHead"><h2 id="galleryTitle">选一幅画</h2><form method="dialog"><button class="icon" aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
-  <p id="galleryHint">换画会保留已经画好的笔迹。</p>
+  <div class="dialogHead"><h2 id="galleryTitle"><span data-zh="选一幅画">Choose a painting</span></h2><form method="dialog"><button class="icon" aria-label="Close" data-zh-aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
+  <p id="galleryHint"><span data-zh="换画会保留已经画好的笔迹。">Your brushstrokes stay when you change paintings.</span></p>
   <div id="gallery"></div>
 </dialog>
 <dialog id="bookDialog" aria-labelledby="bookTitle">
-  <div class="dialogHead"><h2 id="bookTitle">我的画夹</h2><form method="dialog"><button class="icon" aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
-  <p>画稿只保存在这个浏览器。清除网站数据会删除画稿。</p>
+  <div class="dialogHead"><h2 id="bookTitle"><span data-zh="我的画夹">My sketchbook</span></h2><form method="dialog"><button class="icon" aria-label="Close" data-zh-aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
+  <p><span data-zh="画稿只保存在这个浏览器。清除网站数据会删除画稿。">Paintings are stored in this browser. Clearing site data removes them.</span></p>
   <div class="book-actions">
-    <button class="save" id="keep"><svg><use href="#i-album"/></svg>存入画夹</button>
-    <button class="text-tool" id="startFresh"><svg><use href="#i-plus"/></svg>另起一幅</button>
+    <button class="save" id="keep"><svg><use href="#i-album"/></svg><span data-zh="存入画夹">Save a copy</span></button>
+    <button class="text-tool" id="startFresh"><svg><use href="#i-plus"/></svg><span data-zh="另起一幅">Start fresh</span></button>
   </div>
   <div id="savedWorks"></div>
   <p id="bookStatus" role="status"></p>
@@ -132,21 +134,21 @@
 <dialog id="confirmWork" aria-labelledby="confirmTitle">
   <h2 id="confirmTitle"></h2>
   <p id="confirmNote"></p>
-  <div class="dialog-actions"><button class="text-tool" id="dismiss">取消</button><button class="save" id="proceed"></button></div>
+  <div class="dialog-actions"><button class="text-tool" id="dismiss"><span data-zh="取消">Cancel</span></button><button class="save" id="proceed"></button></div>
 </dialog>
-<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle">一起画第一笔</h2><button class="icon" id="close" aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
-<p>选一幅画，沿着云、花瓣或麦浪添一笔。抬手后，梵高会在附近顺着你的笔势回应。</p>
-<p>每幅作品都有自己的色板。你可以借用另一幅画的颜色，也可以点吸管，在画布上松手取色。</p>
-<p>点“专注”可以放大画布。横屏时，点工具栏底部的双箭头可以把它移到另一边。</p>
-<p>切换底画会保留笔迹。双指可以缩放、移动画布。电脑可用滚轮缩放，放大后按住空格拖动。点“还原全图”可回到原尺寸。每次撤销会收回一整轮。刷新本标签页会恢复画稿。点“看原画”对比画面，点“回放”重看每一轮。点“保存”导出 PNG。通过“画夹”保存的作品可以在当前浏览器里继续编辑。</p>
-<p><a id="museumLink" target="_blank" rel="noreferrer">查看馆藏原作 ↗</a></p></dialog>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialogHead"><h2 id="dialogTitle"><span data-zh="一起画第一笔">Your first stroke</span></h2><button class="icon" id="close" aria-label="Close" data-zh-aria-label="关闭"><svg><use href="#i-x"/></svg></button></div>
+<p><span data-zh="选一幅画，沿着云、花瓣或麦浪添一笔。抬手后，梵高会在附近顺着你的笔势回应。">Pick a painting and trace a cloud, petal or wave of wheat. Lift your finger and Van Gogh will add a stroke alongside yours.</span></p>
+<p><span data-zh="每幅作品都有自己的色板。你可以借用另一幅画的颜色，也可以点吸管，在画布上松手取色。">Borrow a palette from another painting or tap Pick and release over the color you want.</span></p>
+<p><span data-zh="点“专注”可以放大画布。横屏时，点工具栏底部的双箭头可以把它移到另一边。">Use Focus for a larger canvas. In landscape, tap the double arrow to move the toolbar to the other side.</span></p>
+<p><span data-zh="切换底画会保留笔迹。双指可以缩放、移动画布。电脑可用滚轮缩放，放大后按住空格拖动。点“还原全图”可回到原尺寸。每次撤销会收回一整轮。刷新本标签页会恢复画稿。点“看原画”对比画面，点“回放”重看每一轮，原位暂停或继续，轻点画面退出回放。点“保存”导出 PNG。通过“画夹”保存的作品可以在当前浏览器里继续编辑。">Change paintings without losing your marks. Pinch to zoom and drag with two fingers to pan. On a computer, scroll to zoom and hold Space while dragging to pan. Reset view fits the whole painting. Undo removes both strokes in a round. Original shows the base painting. Tap Replay to watch, pause or resume. Tap the canvas to exit replay. Save exports a PNG. Your sketchbook keeps editable copies in this browser.</span></p>
+<p><a id="museumLink" target="_blank" rel="noreferrer"><span data-zh="查看馆藏原作 ↗">View the original at the museum ↗</span></a></p></dialog>
 <dialog id="recordingDialog" aria-labelledby="recordingTitle">
-  <div class="dialogHead"><h2 id="recordingTitle">配乐与授权</h2><form method="dialog"><button class="icon" aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
+  <div class="dialogHead"><h2 id="recordingTitle"><span data-zh="配乐与授权">Music and credits</span></h2><form method="dialog"><button class="icon" aria-label="Close" data-zh-aria-label="关闭"><svg><use href="#i-x"/></svg></button></form></div>
   <p id="recordingNote"></p>
   <p><strong id="recordingName"></strong><br><span id="recordingArtist"></span></p>
   <p id="recordingRights"></p>
-  <p><a id="recordingPage" target="_blank" rel="noreferrer">查看录音发布与授权说明 ↗</a><br><a id="recordingFile" target="_blank" rel="noreferrer">查看原始音频 ↗</a></p>
+  <p><a id="recordingPage" target="_blank" rel="noreferrer"><span data-zh="查看录音发布与授权说明 ↗">Recording and license ↗</span></a><br><a id="recordingFile" target="_blank" rel="noreferrer"><span data-zh="查看原始音频 ↗">Original audio ↗</span></a></p>
 </dialog>
-<dialog id="brushDialog" aria-label="画笔与色板"><div id="focusPanel"></div><div class="dialog-actions"><button id="focusSave" class="text-tool"><svg><use href="#i-save"/></svg>保存作品</button><button id="backToCanvas" class="return-button">继续画画</button></div></dialog>
+<dialog id="brushDialog" aria-label="Brushes and palette" data-zh-aria-label="画笔与色板"><div id="focusPanel"></div><div class="dialog-actions"><button id="focusSave" class="text-tool"><svg><use href="#i-save"/></svg><span data-zh="保存作品">Save PNG</span></button><button id="backToCanvas" class="return-button"><span data-zh="继续画画">Keep painting</span></button></div></dialog>
 <div id="notice" role="status"></div>
 </body></html>

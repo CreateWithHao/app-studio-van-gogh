@@ -1,5 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const languageKey='vg-language';
+let chinese=false;
+try {chinese=localStorage.getItem(languageKey)==='zh';} catch {}
+const t=(zh,en)=>chinese ? zh : en;
+const artInfo=work=>t(work,VGEnglishArt[work.id]);
+const roundCount=n=>t(n+' 轮',n+' round'+(n===1?'':'s'));
 const canvas = $('painting'), ctx = canvas.getContext('2d');
 let W = canvas.width, H = canvas.height;
 const buffer = document.createElement('canvas');
@@ -9,7 +15,7 @@ const committed = buffer.getContext('2d', {willReadFrequently:true});
 const works = window.VGWorks;
 const images = new Map();
 const blank = {id:'blank', title:'空白画布', year:'', museum:'暖白亚麻画布'};
-const modes = [['oil','厚涂'],['dash','短触'],['swirl','旋纹']];
+const modes = [['oil','厚涂','Oil'],['dash','短触','Dabs'],['swirl','旋纹','Swirl']];
 const turns = [], future = [];
 let color, mode = 'oil', width = 24, base = blank;
 let loading = false, picking = false, requested = 0;
@@ -24,7 +30,7 @@ const prompts = {
   field:'顺着麦浪画，松手看梵高接一笔。',
   blank:'随手画条线，松手看梵高接一笔。'
 };
-let review = null, reviewFrame = 0, pickPointer = null;
+let review=null, pickPointer=null;
 function brush(target, stroke, points = stroke.points) {
   // Centre an existing mark when the selected painting has a different aspect ratio.
   const scale = Math.min(W/stroke.canvasW, H/stroke.canvasH);
@@ -59,17 +65,24 @@ function controls() {
   $('firstStroke').hidden = turns.length > 0;
   $('review').hidden = !turns.length;
   $('cancelPick').hidden = !picking;
-  $('endPreview').hidden = !review;
+  $('endPreview').hidden = review!=='original';
+  const replaying=review && review!=='original';
+  $('replay').disabled=busy && !replaying;
+  $('replayLabel').textContent=!replaying ? t('回放','Replay') : review.paused ? t('继续回放','Resume') : t('暂停','Pause');
+  $('replay').querySelector('use').setAttribute('href',replaying && !review.paused ? '#i-pause' : '#i-play');
   stage.classList.toggle('reviewing',Boolean(review));
-  for(const id of ['sketchbook','openGallery','newWork','replay','compare']) $(id).disabled=busy;
+  for(const id of ['sketchbook','openGallery','newWork','compare']) $(id).disabled=busy;
   $('undo').disabled = busy || !turns.length;
   $('redo').disabled = busy || !future.length;
   $('save').disabled = busy;
   $('focusSave').disabled = busy;
   $('pick').disabled = busy;
   $('pick').setAttribute('aria-pressed',picking);
-  $('round').textContent = '已共绘 ' + turns.length + ' 轮';
-  $('status').textContent = loading ? '正在铺开画布' : review || (picking ? '轻点画布取色' : replying ? '梵高正在回应' : active ? '你正在绘画' : '轮到你落笔');
+  $('round').textContent = t('已共绘 '+turns.length+' 轮',roundCount(turns.length));
+  $('status').textContent = loading ? t('正在铺开画布','Loading…') :
+    review==='original' ? t('欣赏原画','Original') : review ? replayStatus() :
+    picking ? t('轻点画布取色','Pick a color') : replying ? t('梵高正在回应','Van Gogh’s turn') :
+    active ? t('你正在绘画','Painting…') : t('轮到你落笔','Your turn');
   $('status').parentNode.classList.toggle('busy',replying);
 }
 function position(e) {
@@ -87,11 +100,12 @@ canvas.onpointerdown = e => {
   if(review) {stopReview();return;}
   canvas.setPointerCapture(e.pointerId);
   if(picking) {pickPointer=e.pointerId;return;}
-  active = {canvasW:W,canvasH:H,id:e.pointerId, points:[position(e)], color, width, mode, texture:{version:2},seed:Math.floor(Math.random()*4294967296)};
+  active = {canvasW:W,canvasH:H,id:e.pointerId,pointerType:e.pointerType, points:[position(e)], color, width, mode, texture:{version:2},seed:Math.floor(Math.random()*4294967296)};
   preview(); controls();
 };
 canvas.onpointermove = e => {
   if(!active || active.id !== e.pointerId) return;
+  if(active.pointerType==='mouse' && !(e.buttons&1)){finishStroke();return;}
   const events = e.getCoalescedEvents?.();
   for(const item of events?.length ? events : [e]) append(item);
   if(!frame) frame = requestAnimationFrame(() => {frame=0; preview();});
@@ -101,8 +115,17 @@ function abortStroke(e) {
   if(!active || e.pointerId !== active.id) return;
   cancelAnimationFrame(frame); frame=0; active=null; preview(); controls();
 }
-canvas.onpointercancel = abortStroke;
-canvas.onlostpointercapture = abortStroke;
+// A trackpad can lose capture before pointerup. Keep the last sampled point:
+// cancellation events may carry (0,0). Touch cancellation still means navigation.
+function interruptStroke(e) {
+  if(active?.id===e.pointerId && active.pointerType==='mouse')finishStroke();
+  else abortStroke(e);
+}
+canvas.onpointercancel = interruptStroke;
+canvas.onlostpointercapture = interruptStroke;
+window.addEventListener('blur',()=>{
+  if(active?.pointerType==='mouse')finishStroke();
+});
 // Read the existing paint under seven evenly spaced parts of the reply. A median
 // patch resists isolated bright canvas flecks without reading the whole bitmap.
 function sampleGround(points) {
@@ -128,10 +151,13 @@ canvas.onpointerup = e => {
     const pt=position(e);
     const pixel=committed.getImageData(Math.min(W-1,Math.floor(pt.x)),Math.min(H-1,Math.floor(pt.y)),1,1).data;
     const tone='#'+Array.from(pixel.slice(0,3),value=>value.toString(16).padStart(2,'0')).join('');
-    chooseColor(tone,'画布取色'); picking=false; controls(); return;
+    chooseColor(tone); picking=false; controls(); return;
   }
   if(!active || active.id !== e.pointerId) return;
-  append(e); cancelAnimationFrame(frame); frame=0;
+  append(e); finishStroke();
+};
+function finishStroke() {
+  cancelAnimationFrame(frame); frame=0;
   const user = active; active = null; replying = true; future.length=0;
   const paint={palette:base.colors || works.find(work=>work.id===$('paletteSource').value).colors,sampleGround};
   const partner=VGBrush.reply(user.points,user.color,user.width,user.seed,user.mode,W,H,paint);
@@ -163,72 +189,86 @@ canvas.onpointerup = e => {
     }
   }
   requestAnimationFrame(respond);
-};
+}
 // Previews never alter the editable painting or its history.
 function stopReview() {
-  cancelAnimationFrame(reviewFrame);
+  if(review && review!=='original')cancelAnimationFrame(review.frame);
   review=null; preview(); controls();
+}
+function replayStatus() {
+  if(review.paused)return t('已暂停','Paused');
+  const round=1+Math.floor(review.cursor/2);
+  return t('第 '+round+' 轮 · '+(review.cursor%2 ? '梵高' : '你'),
+    round+' · '+(review.cursor%2 ? 'Van Gogh' : 'You'));
 }
 function startReview(replay) {
   picking=false;
-  review=replay ? '正在回放' : '欣赏原画';
-  $('previewLabel').textContent=replay ? '停止回放' : '返回共绘';
-  controls();
   const layer=document.createElement('canvas');
   layer.width=W; layer.height=H;
   const paint=layer.getContext('2d',{willReadFrequently:true});
   paintBase(paint);
-  if(!replay){ctx.drawImage(layer,0,0);return;}
+  if(!replay){review='original';ctx.drawImage(layer,0,0);controls();return;}
   const strokes=turns.flat();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const beat=Math.min(650,30000/strokes.length);
-  let cursor=0;
-  const start=performance.now();
+  let start=performance.now(), elapsed=0;
   function tick(now) {
-    const time=Math.max(0,(now-start)/beat);
-    while(cursor<strokes.length && cursor+1<=time) brush(paint,strokes[cursor++]);
-    if(cursor===strokes.length){stopReview();return;}
+    elapsed=Math.max(0,now-start);
+    const time=elapsed/beat;
+    while(review.cursor<strokes.length && review.cursor+1<=time) brush(paint,strokes[review.cursor++]);
+    if(review.cursor===strokes.length){stopReview();return;}
     ctx.drawImage(layer,0,0);
-    const stroke=strokes[cursor];
-    const progress=reduced ? 1 : Math.min(1,(time-cursor)*1.25);
+    const stroke=strokes[review.cursor];
+    const progress=reduced ? 1 : Math.min(1,(time-review.cursor)*1.25);
     if(progress) brush(ctx,stroke,stroke.points.slice(0,Math.ceil(progress*stroke.points.length)));
-    const label='第 '+(1+Math.floor(cursor/2))+' 轮 · '+(cursor%2 ? '梵高' : '你');
+    const label=replayStatus();
     if($('status').textContent!==label) $('status').textContent=label;
-    reviewFrame=requestAnimationFrame(tick);
+    review.frame=requestAnimationFrame(tick);
   }
-  tick(start);
+  review={cursor:0,paused:false,toggle(){
+    review.paused=!review.paused;
+    if(review.paused)cancelAnimationFrame(review.frame);
+    else {
+      start=performance.now()-elapsed;
+      review.frame=requestAnimationFrame(tick);
+    }
+    controls();
+  }};
+  controls();tick(start);
 }
 $('endPreview').onclick=stopReview;
 $('compare').onclick=()=>startReview(false);
-$('replay').onclick=()=>startReview(true);
+$('replay').onclick=()=>review ? review.toggle() : startReview(true);
 const samples=[];
-function chooseColor(tone,name) {
+function chooseColor(tone) {
   color=tone;
   for(const {sample,path,type} of samples) {
     const paint=sample.getContext('2d');
     paint.clearRect(0,0,sample.width,sample.height);
     VGBrush.draw(paint,path,tone,type==='dash'?13:19,78,type,{version:2});
   }
-  $('colorName').textContent=name;
+  const swatch=Array.from($('colors').children).find(el=>el.dataset.color===tone);
+  $('colorName').textContent=swatch?.getAttribute('aria-label') || t('画布取色','Sampled color');
   $('hex').textContent=tone.toUpperCase();
   document.documentElement.style.setProperty('--ink-color',tone);
   for(const el of $('colors').children) el.setAttribute('aria-pressed',el.dataset.color.toLowerCase()===tone.toLowerCase());
 }
-function showPalette(work) {
+function showPalette(work,selected=work.colors[0][1]) {
   $('paletteSource').value=work.id;
   $('colors').replaceChildren();
   for(const [name,tone] of work.colors) {
     const el=document.createElement('button'); el.className='swatch'; el.dataset.color=tone;
-    el.title=name+' · '+tone; el.setAttribute('aria-label',name);
+    const label=t(name,VGEnglishArt[work.id].colors[$('colors').childElementCount]);
+    el.title=label+' · '+tone; el.setAttribute('aria-label',label);
     const dab=document.createElement('canvas');
     dab.width=120;dab.height=88;
     const seed=$('colors').childElementCount+7;
     VGBrush.draw(dab.getContext('2d'),[{x:36,y:51,p:.9},{x:82,y:37,p:.93}],tone,59,seed,'oil',{version:2});
-    el.append(dab); el.onclick=()=>{picking=false;chooseColor(tone,name);controls();}; $('colors').append(el);
+    el.append(dab); el.onclick=()=>{picking=false;chooseColor(tone);controls();}; $('colors').append(el);
   }
-  chooseColor(work.colors[0][1],work.colors[0][0]);
+  chooseColor(selected);
 }
-for(const work of works) $('paletteSource').add(new Option(work.title+' · 色板',work.id));
+for(const work of works) $('paletteSource').add(new Option('',work.id));
 $('paletteSource').onchange=()=>{picking=false;showPalette(works.find(work=>work.id===$('paletteSource').value));controls();};
 $('cancelPick').onclick=()=>{picking=false;pickPointer=null;controls();};
 $('pick').onclick=()=>{
@@ -373,11 +413,11 @@ function setFocus(on) {
     }
   }
   document.body.classList.toggle('focus',on);
-  const label = wideScreen.matches ? '收起工具' : on ? '退出专注画布' : '专注画布';
+  const label = wideScreen.matches ? t('收起工具','Hide tools') : on ? t('退出专注画布','Exit focus mode') : t('专注画布','Focus mode');
   $('focus').setAttribute('aria-pressed',String(on));
   $('focus').setAttribute('aria-label',label);
   $('focus').title=label;
-  $('focusText').textContent=wideScreen.matches ? '收起工具' : on ? '退出' : '专注';
+  $('focusText').textContent=wideScreen.matches ? t('收起工具','Focus') : on ? t('退出','Exit') : t('专注','Focus');
 }
 function fitWideTools() {
   if(!document.body.classList.contains('wide-studio')) return;
@@ -389,7 +429,7 @@ function fitWideTools() {
 }
 function arrangeStudio() {
   const wide = wideScreen.matches;
-  if(active) abortStroke({pointerId:active.id});
+  if(active) interruptStroke({pointerId:active.id});
   if(wide) portraitFocus=document.body.classList.contains('focus');
   document.body.classList.toggle('wide-studio',wide);
   $('wideStage').hidden=!wide;
@@ -460,16 +500,16 @@ function notice(message) {
   clearTimeout(toastTimer); $('notice').textContent=message; toastTimer=setTimeout(()=>$('notice').textContent='',2400);
 }
 $('save').onclick=()=>buffer.toBlob(blob=>{
-  if(!blob){notice('导出未完成，请再试一次');return;}
+  if(!blob){notice(t('导出未完成，请再试一次','Export failed. Please try again.'));return;}
   const url=URL.createObjectURL(blob), link=document.createElement('a');
-  link.href=url;link.download='和梵高一起画画-'+turns.length+'轮.png';
-  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('作品已导出为 PNG');
+  link.href=url;link.download=t('和梵高一起画画-'+turns.length+'轮.png','Paint-with-Van-Gogh-'+turns.length+'.png');
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice(t('作品已导出为 PNG','PNG exported.'));
 },'image/png');
 const audio=$('soundtrack');
 $('scoreInfo').onclick=()=>$('recordingDialog').showModal();
 let selectedTrack=null, listening=false, playAttempt=0;
 function musicControls() {
-  $('musicToggle').setAttribute('aria-label',listening ? '暂停配乐' : '播放配乐');
+  $('musicToggle').setAttribute('aria-label',listening ? t('暂停配乐','Pause music') : t('播放配乐','Play music'));
   $('musicToggle').querySelector('use').setAttribute('href',listening ? '#i-pause' : '#i-play');
   $('musicToggle').setAttribute('aria-pressed',String(listening));
 }
@@ -479,7 +519,7 @@ async function startMusic() {
   try { await audio.play(); }
   catch(error) {
     if(attempt!==playAttempt) return;
-    listening=false; musicControls(); notice('配乐未能播放，请点播放重试');
+    listening=false; musicControls(); notice(t('配乐未能播放，请点播放重试','Could not play music. Tap play to try again.'));
   }
 }
 function selectSoundtrack(id) {
@@ -492,15 +532,20 @@ function selectSoundtrack(id) {
     listening=false; audio.removeAttribute('src'); audio.load(); musicControls(); return;
   }
   audio.src=track.src;
+  showTrack();
+  $('recordingPage').href=track.source;
+  $('recordingFile').href=track.original;
+  if(listening) startMusic(); else musicControls();
+}
+function showTrack() {
+  if(!selectedTrack)return;
+  const track=t(selectedTrack,VGEnglishArt[base.id].track);
   $('scoreName').textContent=track.title;
   $('scoreDescription').textContent=track.description;
   $('recordingNote').textContent=track.description;
   $('recordingName').textContent=track.fullTitle;
   $('recordingArtist').textContent=track.artist;
   $('recordingRights').textContent=track.rights;
-  $('recordingPage').href=track.source;
-  $('recordingFile').href=track.original;
-  if(listening) startMusic(); else musicControls();
 }
 $('musicToggle').onclick=()=>{
   if(!listening){startMusic();return;}
@@ -511,7 +556,7 @@ audio.addEventListener('pause',()=>{
 });
 audio.addEventListener('error',()=>{
   if(!listening || !audio.error) return;
-  ++playAttempt; listening=false; musicControls(); notice('配乐无法读取，请点播放重试');
+  ++playAttempt; listening=false; musicControls(); notice(t('配乐无法读取，请点播放重试','Could not load music. Tap play to try again.'));
 });
 async function selectBase(work,draft) {
   const request=++requested;
@@ -525,7 +570,7 @@ async function selectBase(work,draft) {
       turns.splice(0,turns.length,...draft.turns);
       future.splice(0,future.length,...draft.future);
     }
-    $('firstStroke').textContent=prompts[work.id];
+    showTitle();
     selectSoundtrack(work.id);
     const ratio=img ? img.naturalWidth/img.naturalHeight : 1.4;
     W=Math.round(1400*Math.min(1,ratio));
@@ -535,13 +580,10 @@ async function selectBase(work,draft) {
     if(wideScreen.matches)fitWideTools();
     resetView();
     document.querySelector('.ambience').style.setProperty('--art-image',img?'url('+work.image+')':'none');
-    $('baseTitle').textContent=work.title;
-    $('baseMeta').textContent=img ? work.year+' · '+work.museum : work.museum;
     $('museumLink').hidden=!img;
     if(img) $('museumLink').href=work.url;
     if(draft) {
-      showPalette(works.find(item=>item.id===draft.palette) || works[0]);
-      chooseColor(draft.color,draft.name);
+      showPalette(works.find(item=>item.id===draft.palette) || works[0],draft.color);
       $('width').value=draft.width; $('width').oninput();
       const index=modes.findIndex(([key])=>key===draft.mode);
       if(index>=0)$('brushes').children[index].click();
@@ -550,7 +592,7 @@ async function selectBase(work,draft) {
     rebuild();
     return true;
   } catch(error) {
-    notice('画作未能打开，请重新选择');
+    notice(t('画作未能打开，请重新选择','Could not open that painting. Please choose another.'));
     console.error(error);
   } finally {
     if(request===requested){loading=false;controls();}
@@ -601,7 +643,7 @@ function inBook(action) {
 function warnStorage() {
   if(storageWarning)return;
   storageWarning=true;
-  notice('无法暂存画稿，请存入画夹或导出 PNG');
+  notice(t('无法暂存画稿，请存入画夹或导出 PNG','Unable to save this draft. Save a copy or export a PNG.'));
 }
 // Move bulky strokes to IndexedDB before the tab quota runs out. Keep the order,
 // undo stack and recent strokes synchronous so even an immediate reload is safe.
@@ -656,7 +698,7 @@ async function openStudio() {
   if(draft?.entry!==location.hash || !Array.isArray(draft?.turns) || !Array.isArray(draft?.future))draft=null;
   const initial=bases.find(work=>work.id===(draft?.base || location.hash.slice(1))) || works.find(work=>work.id==='starry') || works[0];
   await selectBase(initial,draft);
-  if(draft && (turns.length || future.length))notice('已恢复本标签页的画稿');
+  if(draft && (turns.length || future.length))notice(t('已恢复本标签页的画稿','Draft restored.'));
   readyToSave=true;
 }
 function bookNotice(message) {
@@ -668,7 +710,7 @@ async function keepWork() {
   thumb.width=Math.round(240*W/Math.max(W,H));thumb.height=Math.round(240*H/Math.max(W,H));
   thumb.getContext('2d').drawImage(buffer,0,0,thumb.width,thumb.height);
   const id=Date.now();
-  const item={id,title:base.title,image:thumb.toDataURL('image/jpeg',.83),count:turns.length};
+  const item={id,base:base.id,title:base.title,image:thumb.toDataURL('image/jpeg',.83),count:turns.length};
   const draft=state();
   await inBook(store=>{
     store.add(item,id);
@@ -676,7 +718,7 @@ async function keepWork() {
   });
   archived=true;
   $('keep').disabled=true;
-  bookNotice('已存入画夹，可以随时接着画。');
+  bookNotice(t('已存入画夹，可以随时接着画。','Copy saved. Open it anytime to keep painting.'));
 }
 function needsSave() {
   return !archived && (turns.length>0 || future.length>0);
@@ -702,7 +744,7 @@ async function bookAction(action) {
   try {
     await action();
   } catch {
-    bookNotice('未能读写本机画夹。请检查浏览器存储空间，也可以保存 PNG。');
+    bookNotice(t('未能读写本机画夹。请检查浏览器存储空间，也可以保存 PNG。','Sketchbook unavailable. Check browser storage or save a PNG.'));
   } finally {
     panel.inert=false;
     if(background){loading=false;controls();}
@@ -710,12 +752,12 @@ async function bookAction(action) {
 }
 async function changeWork(item) {
   const save=needsSave();
-  if(save && !await confirmWork(item ? '打开这幅画？' : '另起一幅？',
-    '当前画稿会先存入本机画夹，之后可以继续画。',item ? '保存并打开' : '保存并新画'))return;
+  if(save && !await confirmWork(item ? t('打开这幅画？','Open this painting?') : t('另起一幅？','Start fresh?'),
+    t('当前画稿会先存入本机画夹，之后可以继续画。','Your current painting will be saved in your sketchbook first.'),item ? t('保存并打开','Save and open') : t('保存并新画','Save and start fresh')))return;
   await bookAction(async()=>{
     if(save)await keepWork();
     const draft=item ? await inBook(store=>store.get('painting-'+item.id)) : {...state(),turns:[],future:[]};
-    if(!draft){bookNotice('没有找到这幅画稿，请重新打开画夹。');return;}
+    if(!draft){bookNotice(t('没有找到这幅画稿，请重新打开画夹。','Painting not found. Reopen the sketchbook.'));return;}
     if(!await selectBase(bases.find(work=>work.id===draft.base),draft))return;
     archived=Boolean(item);
     const old=snapshotKey;
@@ -723,31 +765,33 @@ async function changeWork(item) {
     saveDraft();
     if(old && !writing && !storageWarning)inBook(store=>store.delete(old)).catch(warnStorage);
     $('bookDialog').close();
-    if(save)notice('上一幅已存入画夹');
+    if(save)notice(t('上一幅已存入画夹','Previous painting saved.'));
     window.scrollTo(0,0);
   });
 }
 async function listWorks() {
   const items=await inBook(store=>store.getAll(IDBKeyRange.bound(0,Number.MAX_SAFE_INTEGER)));
   $('savedWorks').replaceChildren();
-  if(!items.length)bookNotice(needsSave() ? '点「存入画夹」收藏当前画稿。' : '画一笔，就能存入画夹。');
+  if(!items.length)bookNotice(needsSave() ? t('点「存入画夹」收藏当前画稿。','Tap “Save a copy” to keep this painting.') : t('画一笔，就能存入画夹。','Paint a stroke to save your first copy.'));
   for(const item of items.reverse()) {
     const row=document.createElement('div'), open=document.createElement('button'), remove=document.createElement('button');
     const image=new Image(), title=document.createElement('span'), details=document.createElement('small');
     row.className='saved-work'; image.alt='';image.src=item.image;
-    title.textContent=item.title+' · '+item.count+' 轮';
-    details.textContent=new Date(item.id).toLocaleString('zh-CN',{dateStyle:'medium',timeStyle:'short'});
+    const work=bases.find(work=>work.id===item.base || work.title===item.title);
+    const name=work ? artInfo(work).title : item.title;
+    title.textContent=name+' · '+roundCount(item.count);
+    details.textContent=new Date(item.id).toLocaleString(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
     title.append(details);open.append(image,title);open.onclick=()=>changeWork(item);
-    remove.className='text-tool';remove.textContent='删除';
+    remove.className='text-tool';remove.textContent=t('删除','Delete');
     remove.onclick=async()=>{
-      if(!await confirmWork('删除这份画稿？','《'+item.title+'》的这份画稿删除后无法找回。','删除'))return;
+      if(!await confirmWork(t('删除这份画稿？','Delete this copy?'),t('《'+name+'》的这份画稿删除后无法找回。','This copy of “'+name+'” will be permanently deleted.'),t('删除','Delete')))return;
       await bookAction(async()=>{
         await inBook(store=>{
           store.delete(item.id);
           return store.delete('painting-'+item.id);
         });
         archived=false;$('keep').disabled=!needsSave();
-        bookNotice('已删除这份画稿。');await listWorks();
+        bookNotice(t('已删除这份画稿。','Copy deleted.'));await listWorks();
       });
     };
     row.append(open,remove);$('savedWorks').append(row);
@@ -761,4 +805,49 @@ $('sketchbook').onclick=()=>{
 };
 $('keep').onclick=()=>bookAction(async()=>{await keepWork();await listWorks();});
 $('newWork').onclick=$('startFresh').onclick=()=>changeWork(null);
+function showTitle() {
+  const info=artInfo(base);
+  $('firstStroke').textContent=t(prompts[base.id],info.prompt);
+  $('baseTitle').textContent=info.title;
+  $('baseMeta').textContent=(base.year ? base.year+' · ' : '')+info.museum;
+}
+
+// Cache the English UI once. Switch labels in place without reloading the drawing or audio.
+const translations=[];
+for(const attr of ['','aria-label','title']) {
+  const key=attr ? 'data-zh-'+attr : 'data-zh';
+  for(const node of document.querySelectorAll('['+key+']')) {
+    const en=attr ? node.getAttribute(attr) : node.textContent;
+    translations.push(()=>{
+      const value=t(node.getAttribute(key),en);
+      if(attr)node.setAttribute(attr,value);
+      else node.textContent=value;
+    });
+  }
+}
+function localize() {
+  document.documentElement.lang=t('zh-CN','en');
+  for(const translate of translations)translate();
+  $('language').textContent=t('EN','中文');
+  $('language').lang=t('en','zh-CN');
+  $('language').setAttribute('aria-label',t('Switch to English','切换到中文'));
+  bases.forEach((work,i)=>{
+    const button=$('gallery').children[i], title=artInfo(work).title;
+    button.setAttribute('aria-label',title);
+    button.lastElementChild.textContent=title;
+    if(work.colors)$('paletteSource').options[i].text=t(title+' · 色板',work.id==='field' ? 'Wheat Field' : title);
+  });
+  modes.forEach(([,zh,en],i)=>$('brushes').children[i].lastChild.textContent=t(zh,en));
+  if(color)showPalette(works.find(w=>w.id===$('paletteSource').value),color);
+  showTitle();showTrack();musicControls();
+  setFocus(document.body.classList.contains('focus'));
+  controls();
+}
+$('language').onclick=()=>{
+  chinese=!chinese;
+  try {localStorage.setItem(languageKey,t('zh','en'));} catch {}
+  $('notice').textContent='';
+  localize();
+};
+localize();
 openStudio();

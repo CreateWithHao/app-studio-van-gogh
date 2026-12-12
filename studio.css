@@ -28,7 +28,7 @@ button:active:enabled {filter:brightness(1.15)}
 .save,.return-button {padding:0 14px;background:var(--gold);color:#222331;font-weight:650;font-size:14px}
 header,.art-head,.art-foot,.palette-head,.size,.dialogHead,.score-label,#review,.dialog-actions {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .brand,.head-actions,.canvas-tools,.art-actions,.duet,.turn,.current,.music-strip,.book-actions {display:flex;align-items:center}
-#studioControls {max-width:740px;margin:auto;padding:0 var(--gutter) 14px}
+#studioControls {container-type:inline-size;max-width:740px;margin:auto;padding:0 var(--gutter) 14px}
 header {min-height:66px;border-bottom:1px solid var(--line)}
 .brand {gap:9px;font:600 19px var(--serif);white-space:nowrap;letter-spacing:.4px}
 .brand svg {width:34px;height:34px}
@@ -60,12 +60,13 @@ h1,h2 {font:600 25px/1.28 var(--serif);letter-spacing:.05em}
 .turn b {background:#9ddabb;width:7px;height:7px;border-radius:50%}
 .turn.busy b {background:var(--gold)}
 .steps {text-wrap:balance;display:grid;align-items:center;min-height:44px;color:var(--muted);font-size:14px}
-#review {gap:0}
-#review button {color:var(--gold);padding:0 6px}
+#review {display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+#review button {color:var(--gold);padding:0 2px}
 #review svg {width:17px}
 .tools {border-top:1px solid var(--line);padding-top:6px}
 .palette-head {min-height:43px}
 .select-box {position:relative;min-width:0}
+.select-box select {text-overflow:ellipsis}
 .select-box svg {pointer-events:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--muted);width:17px}
 select {appearance:none;-webkit-appearance:none;max-width:100%;padding:0 27px 0 0;min-height:42px;font-weight:550}
 option {background:var(--panel)}
@@ -95,7 +96,7 @@ option {background:var(--panel)}
 .score-label strong {font-weight:550}
 .score-label>span {flex:1;min-width:0}
 .score-label small {display:none}
-.score-label strong::after {content:"录音与演奏信息";display:block;color:var(--muted);font-size:12px;margin-top:2px;font-weight:400}
+.score-label #scoreCredits {display:block}
 .score-label svg {color:var(--gold);margin-right:6px}
 dialog {color:var(--text);border:1px solid #dce8ff30;background:var(--panel);width:min(92vw,432px);max-height:calc(var(--safe-height) - 26px);border-radius:21px;padding:20px;box-shadow:0 14px 72px #02071377;overscroll-behavior:contain}
 dialog::backdrop {background:#050b16aa;backdrop-filter:blur(8px)}
@@ -106,7 +107,7 @@ dialog p {color:#c6d0df;line-height:1.8;font-size:15px;margin:10px 0 0}
 #galleryDialog,#bookDialog {width:min(92vw,690px)}
 #galleryHint {margin:0 0 16px}
 #gallery {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(140px,45%),1fr));gap:14px}
-.work {display:grid;gap:6px;font-size:14px;grid-template-columns:100%;padding:4px;border:1px solid transparent}
+.work {white-space:normal;align-content:start;display:grid;gap:6px;font-size:14px;grid-template-columns:100%;padding:4px;border:1px solid transparent}
 .work img,.paper-thumb {width:100%;aspect-ratio:1.45;object-fit:cover;border-radius:7px;background:#f3efdf}
 .work[aria-pressed=true] {border-color:var(--gold);color:var(--gold);background:#edc67110}
 #savedWorks {margin-top:16px}
@@ -121,16 +122,11 @@ dialog p {color:#c6d0df;line-height:1.8;font-size:15px;margin:10px 0 0}
 @media (max-width:424px) {
   .brand {font-size:17px;gap:6px}
   .brand svg {width:30px;height:30px}
-  #sketchbook {margin:0;padding:0 7px}
   .head-actions {gap:0}
   .art-actions button {padding:0 7px}
 }
-@media (max-width:385px) {
-  #sketchbook span {display:none}
-}
 @media (max-width:355px) {
   .brand svg {display:none}
-  .head-actions .save {padding:0 9px}
   .text-tool {padding:0 6px}
   .duet {gap:5px}
   .steps {font-size:13px}
@@ -173,24 +169,18 @@ dialog p {color:#c6d0df;line-height:1.8;font-size:15px;margin:10px 0 0}
 .wide-studio .canvas-tools button {flex:1}
 .wide-studio .art-actions button {padding:0 7px}
 @container (max-width:310px) {
-  .brand {font-size:16px;letter-spacing:0}
-  .brand svg {width:26px;height:26px}
   .duet {gap:7px}
   .duet img {width:36px;height:36px}
-  .head-actions .save {font-size:0;gap:0}
   .art-actions button {flex-direction:column;font-size:12px;gap:2px}
   .turn {font-size:13px}
 }
 @container (max-width:279px) {
-  .brand svg {display:none}
   #review button {padding:0 3px;font-size:13px;gap:3px}
   .colors {gap:0}
   .brush canvas {width:60px}
 }
 @container (max-width:244px) {
-  #guide {display:none}
   .duet img {display:none}
-  .brand {font-size:15px}
   .canvas-tools button {font-size:13px;padding:0 6px}
   #review button {gap:2px;font-size:12px}
 }
@@ -261,7 +251,73 @@ dialog p {color:#c6d0df;line-height:1.8;font-size:15px;margin:10px 0 0}
   .wide-studio .tools {padding-top:16px}
   .wide-studio .colors {row-gap:6px;margin-top:5px}
   .wide-studio .size {min-height:70px}
-  .wide-studio .score-label strong::after {display:none}
+  .wide-studio .score-label #scoreCredits {display:none}
   .wide-studio .score-label small {display:block;line-height:1.65;margin-top:5px}
   .wide-studio .music-strip {padding-top:22px}
+}
+
+.credit {display:block;text-decoration:none;font:500 11px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.35px}
+.credit:hover {text-decoration:underline}
+#language {font-size:14px;color:var(--gold);font-weight:600}
+:lang(en).brand {font-family:Georgia,serif;letter-spacing:-.4px}
+h1:lang(en),h2:lang(en) {font-family:Georgia,serif;letter-spacing:-.3px}
+h1:lang(en) {font-size:22px}
+.canvas-tools {flex:none}
+@container (max-width:490px) {
+  #sketchbook span {display:none}
+  #sketchbook {margin:0;padding:0}
+  .head-actions {gap:0}
+}
+@container (max-width:413px) {
+  #save span {display:none}
+  #save {padding:0}
+  .brand {font-size:16px;gap:6px}
+  .brand:lang(en) {font-size:15px}
+  .brand svg {width:27px;height:27px}
+  .art-actions button:lang(en) {padding:0 5px;gap:4px}
+}
+@container (max-width:385px) {
+  .brand:lang(en) svg {display:none}
+  h1:lang(en) {font-size:19px;line-height:1.2}
+  .canvas-tools button:lang(en) {padding:0 7px;gap:4px}
+}
+@container (max-width:350px) {
+  .brand svg {display:none}
+  .art-actions button:lang(en) {flex-direction:column;font-size:12px;gap:1px}
+  .canvas-tools button:lang(en) {padding:0 6px;gap:4px}
+}
+@container (max-width:335px) {
+  header {flex-wrap:wrap;gap:0;padding-block:7px}
+  .brand {flex:1 0 100%;justify-content:center}
+  .brand svg,.brand:lang(en) svg {display:block}
+  .head-actions {flex:1;justify-content:space-evenly;margin-top:5px}
+  #save span {display:block}
+  #save {gap:4px;padding:0 9px;font-size:13px}
+  .art-head button:lang(en) {flex-direction:column;font-size:12px;gap:1px}
+  #review button {font-size:13px;gap:3px}
+}
+@container (max-width:269px) {
+  #review svg {display:none}
+  #review button {padding:0}
+  .turn:lang(en) {font-size:12px}
+  .duet img {display:none}
+}
+@media (orientation:landscape) and (max-height:470px) {
+  .wide-studio header {flex-wrap:nowrap;gap:3px;padding:0}
+  .wide-studio .brand {flex:1;justify-content:flex-start;font-size:14px;white-space:normal}
+  .wide-studio .brand svg,.wide-studio .brand:lang(en) svg,.wide-studio #save span {display:none}
+  .wide-studio #save {padding:0}
+  .wide-studio .head-actions {margin:0;flex:0}
+  .wide-studio .head-actions button {min-width:38px}
+  .wide-studio .brush:lang(en) canvas {width:26px}
+  .wide-studio h1:lang(en) {font-size:16px}
+  .wide-studio .work-info {flex:1;min-width:0}
+  .wide-studio .art-head {flex-wrap:nowrap}
+  .wide-studio .canvas-tools button:lang(en) {flex-direction:column;gap:1px;font-size:12px}
+  @container (max-width:280px) {
+    .wide-studio .brand {font-size:13px}
+    .wide-studio .credit {font-size:10px;letter-spacing:0}
+    .wide-studio .head-actions button {min-width:33px}
+    .wide-studio .workspace .brush canvas:lang(en) {display:none}
+  }
 }
