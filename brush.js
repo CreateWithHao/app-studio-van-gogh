@@ -43,6 +43,7 @@
     return d => {
       const max = marks.length - 1;
       if (!max) return { ...marks[0], angle: -0.48 };
+      while (i > 1 && marks[i-1].d > d) i--;
       while (i < max && marks[i].d < d) i++;
       const a = marks[i - 1], b = marks[i];
       const t = clamp((d - a.d) / (b.d - a.d), 0, 1);
@@ -68,29 +69,38 @@
 
   const hexColor = rgb => '#' + rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
 
-  function replyPaint(color, palette, ground) {
+  function replyPaint(color, palette, ground, seed) {
     const user=pigment(color), ink=lab(user), paper=lab(ground);
     const tones=palette.map(([,hex])=>{const rgb=pigment(hex);return {rgb,...lab(rgb)};});
     // Close values need separation. Already distinct marks can echo in a nearer value.
+    // A fresh load varies in value, but stays in the painting's palette.
+    const paint=randomFrom(seed ^ 0x3b7126d1);
+    const variation=(paint()-.5)*.22;
+    const chroma=Math.hypot(ink.a,ink.b);
     const gap=ink.L-paper.L;
     const desired=Math.abs(gap)<.18 ? paper.L+(paper.L<.58 ? .23 : -.23) : ink.L-Math.sign(gap)*.07;
-    function closest(target, value, contrast) {
+    function closest(target, value, forBody) {
       let best=tones[0], bestScore=Infinity;
       for(const tone of tones) {
         const hueDistance=Math.hypot(tone.a-target.a,tone.b-target.b);
-        const score=1.45*hueDistance+Math.abs(tone.L-value)
-          + contrast*Math.max(0,.19-Math.abs(tone.L-paper.L));
+        let score=1.45*hueDistance+Math.abs(tone.L-value);
+        if(forBody) {
+          const separation=Math.hypot(tone.L-ink.L,tone.a-ink.a,tone.b-ink.b);
+          score+=1.75*Math.max(0,chroma-Math.hypot(tone.a,tone.b));
+          score+=4.1*Math.max(0,.14-separation)+2.65*Math.max(0,.19-Math.abs(tone.L-paper.L));
+        }
         if(score<bestScore){best=tone;bestScore=score;}
       }
       return best;
     }
     const localHue={a:.72*ink.a+.28*paper.a,b:.72*ink.b+.28*paper.b};
-    const companion=closest(localHue,clamp(desired,.08,.94),1.6);
-    const rgb=mix(companion.rgb,user,.22);
+    const companion=closest(localHue,clamp(desired+variation,.08,.94),true);
+    const rgb=mix(companion.rgb,user,.08+.13*paint());
     const body=lab(rgb);
-    const light=closest(body,Math.min(.97,body.L+.22),0);
-    const dark=closest(body,Math.max(.04,body.L-.22),0);
+    const light=closest(body,Math.min(.97,body.L+.22));
+    const dark=closest(body,Math.max(.04,body.L-.22));
     return {color:hexColor(rgb),texture:{
+      version:2,
       light:hexColor(mix(light.rgb,[255,249,227],.22)),
       dark:hexColor(mix(dark.rgb,[25,29,37],.20))
     }};
@@ -142,9 +152,98 @@
     ctx.restore();
   }
 
+  // Work in short overlapping loads of paint. Their spacing and bristle paths
+  // are seeded by distance so extending a gesture leaves earlier ridges still.
+  function paintImpasto(ctx, marks, color, width, seed, mode, texture) {
+    const at = sampler(marks), random = randomFrom(seed);
+    const length = marks[marks.length - 1].d;
+    const dash = mode === 'dash', swirl = mode === 'swirl';
+    const rgb = pigment(color);
+    const light = texture.light ? pigment(texture.light) : mix(rgb, [255, 248, 201], .55);
+    const dark = texture.dark ? pigment(texture.dark) : mix(rgb, [23, 36, 54], .54);
+    const paints = [-.8, -.38, -.15, 0, .18, .48, .9].map(amount =>
+      hexColor(mix(rgb, amount < 0 ? dark : light, Math.abs(amount)))
+    );
+    const hairCount = clamp(Math.round(width * .52), 5, 17);
+    const grain = Math.max(1, width * .19);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    let start = -.46 * width;
+    while (start < length) {
+      const size = width * (dash ? 1.05 + .46 * random() : 4.3 + 2.8 * random());
+      const remaining = length + .56 * width - start;
+      const span = remaining < size + .45 * width ? remaining : size;
+      const steps = Math.max(6, Math.ceil(span / grain));
+      const nodes = [];
+      const tilt = random() - .5;
+      const amplitude = swirl ? .28 + random() * .18 : .047;
+      const dab = dash || span < width * 1.7;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const d = start + span * t;
+        const pt = at(clamp(d, 0, length));
+        const extension = d - clamp(d, 0, length);
+        const radius = width * (.22 + .46 * (pt.p ?? .5));
+        const belly = Math.sin(Math.PI * Math.pow(t, .84));
+        const taper = dab ? Math.pow(belly, .47) :
+          Math.pow(Math.min(1, t * span / (.43 * width), (1 - t) * span / (.93 * width)), .55);
+        const curl = dab ? .14 * belly + tilt * (t - .5) * .52 :
+          amplitude * (Math.sin(t * Math.PI * 2) * belly + tilt * belly);
+        nodes.push({
+          x:pt.x + Math.cos(pt.angle) * extension,
+          y:pt.y + Math.sin(pt.angle) * extension,
+          bend:width * curl,
+          radius:radius * (.74 + .34 * belly + .12 * random()) * taper
+        });
+      }
+      for (let i = 0; i <= steps; i++) {
+        const a = nodes[Math.max(0,i-1)], b = nodes[Math.min(steps,i+1)];
+        const scale = Math.hypot(b.x-a.x,b.y-a.y) || 1;
+        nodes[i].nx = (a.y-b.y)/scale;
+        nodes[i].ny = (b.x-a.x)/scale;
+      }
+      ctx.beginPath();
+      for (const side of [-1,1]) {
+        for (let k = 0; k <= steps; k++) {
+          const pt = nodes[side < 0 ? k : steps-k];
+          const offset = pt.bend + side * pt.radius * (.76 + random() * .16);
+          ctx.lineTo(pt.x + pt.nx * offset, pt.y + pt.ny * offset);
+        }
+      }
+      ctx.fillStyle = paints[2 + Math.floor(random()*3)];
+      ctx.fill();
+      for (let j = 0; j < hairCount; j++) {
+        const lane = (j + random() * .72) * 2 / hairCount - 1;
+        const ridge = j === 1 || j === hairCount - 2;
+        const shade = ridge ? (j === 1 ? 6 : 0) : Math.floor(random() * paints.length);
+        const from = Math.floor(random() * steps * .21);
+        const to = steps - Math.floor(random() * steps * .24);
+        const phase = random() * Math.PI * 2;
+        ctx.strokeStyle = paints[shade];
+        ctx.lineWidth = Math.max(.5, width * (.019 + random() * .054));
+        ctx.beginPath();
+        for (let i = from; i <= to; i++) {
+          const pt = nodes[i];
+          const drift = .1 * Math.sin(phase + i * .42) + random() * .08;
+          const offset = pt.bend + pt.radius * (lane + drift);
+          ctx.lineTo(pt.x + pt.nx * offset, pt.y + pt.ny * offset);
+        }
+        ctx.stroke();
+      }
+      if (span === remaining) break;
+      start += size + width * (dash ? .13 : -1);
+    }
+    ctx.restore();
+  }
+
   function draw(ctx, points, color, width, seed, mode = 'oil', texture) {
     if (!points.length || !(width > 0)) return;
     const marks = measure(points);
+    if (texture?.version === 2) {
+      paintImpasto(ctx, marks, color, width, seed, mode, texture);
+      return;
+    }
     const length = marks[marks.length - 1].d;
     if(texture && mode!=='dash' && length>0) {
       paintRibbon(ctx,marks,color,width,seed,mode,texture);
@@ -251,7 +350,7 @@
     const shiftX = clamp(0, margin - Math.min(...xs), W - margin - Math.max(...xs));
     const shiftY = clamp(0, margin - Math.min(...ys), H - margin - Math.max(...ys));
     for (const pt of response) { pt.x += shiftX; pt.y += shiftY; }
-    const finish=paint ? replyPaint(color,paint.palette,paint.sampleGround(response)) : {color};
+    const finish=paint ? replyPaint(color,paint.palette,paint.sampleGround(response),seed) : {color,texture:{version:2}};
     return {
       points: response,
       ...finish,

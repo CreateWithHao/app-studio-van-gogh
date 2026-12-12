@@ -16,15 +16,15 @@ let loading = false, picking = false, requested = 0;
 let active = null, replying = false, frame = 0, toastTimer;
 
 const prompts = {
-  starry:'用手指绕着星星画个圈，松手看梵高接一笔。',
-  sunflowers:'给一朵向日葵添片花瓣，松手看梵高接一笔。',
-  irises:'沿蓝色花瓣画条弯线，松手看梵高接一笔。',
-  bedroom:'给床上的被子添一道花纹，松手看梵高接一笔。',
-  olive:'沿橄榄树枝画条弯线，松手看梵高接一笔。',
-  field:'顺着麦浪画一道弧线，松手看梵高接一笔。',
-  blank:'用手指画一条喜欢的线，松手看梵高接一笔。'
+  starry:'绕星星画个圈，松手看梵高接一笔。',
+  sunflowers:'添一片花瓣，松手看梵高接一笔。',
+  irises:'沿花瓣画条弧，松手看梵高接一笔。',
+  bedroom:'给被子添条纹，松手看梵高接一笔。',
+  olive:'顺着树枝画，松手看梵高接一笔。',
+  field:'顺着麦浪画，松手看梵高接一笔。',
+  blank:'随手画条线，松手看梵高接一笔。'
 };
-let hasDrawn = false;
+let review = null, reviewFrame = 0, pickPointer = null;
 function brush(target, stroke, points = stroke.points) {
   // Centre an existing mark when the selected painting has a different aspect ratio.
   const scale = Math.min(W/stroke.canvasW, H/stroke.canvasH);
@@ -38,37 +38,44 @@ function preview() {
   ctx.drawImage(buffer, 0, 0);
   if (active) brush(ctx, active);
 }
-function rebuild() {
-  committed.fillStyle = '#f3efdf';
-  committed.fillRect(0, 0, W, H);
+function paintBase(target) {
+  target.fillStyle = '#f3efdf';
+  target.fillRect(0, 0, W, H);
   if (base.image) {
-    committed.drawImage(images.get(base.id), 0, 0, W, H);
+    target.drawImage(images.get(base.id), 0, 0, W, H);
   } else {
-    committed.fillStyle = '#91805f0c';
-    for(let i=0;i<W;i+=4) committed.fillRect(i,0,1,H);
-    for(let i=0;i<H;i+=3) committed.fillRect(0,i,W,1);
+    target.fillStyle = '#91805f0c';
+    for(let i=0;i<W;i+=4) target.fillRect(i,0,1,H);
+    for(let i=0;i<H;i+=3) target.fillRect(0,i,W,1);
   }
+}
+function rebuild() {
+  paintBase(committed);
   for(const [user, partner] of turns) { brush(committed,user); brush(committed,partner); }
   preview();
 }
 function controls() {
-  const busy = Boolean(active || replying || loading);
-  document.body.classList.toggle('drawing',Boolean(active || replying));
-  $('firstStroke').hidden = hasDrawn;
+  const busy = Boolean(active || replying || loading || review);
+  $('firstStroke').hidden = turns.length > 0;
+  $('review').hidden = !turns.length;
+  $('cancelPick').hidden = !picking;
+  $('endPreview').hidden = !review;
+  stage.classList.toggle('reviewing',Boolean(review));
+  for(const id of ['sketchbook','openGallery','newWork','replay','compare']) $(id).disabled=busy;
   $('undo').disabled = busy || !turns.length;
   $('redo').disabled = busy || !future.length;
   $('save').disabled = busy;
   $('focusSave').disabled = busy;
   $('pick').disabled = busy;
   $('pick').setAttribute('aria-pressed',picking);
-  for (const el of $('gallery').children) el.disabled = Boolean(active || replying);
   $('round').textContent = '已共绘 ' + turns.length + ' 轮';
-  $('status').textContent = loading ? '正在铺开画布' : picking ? '轻点画布取色' : replying ? '梵高正在回应' : active ? '你正在绘画' : '轮到你落笔';
+  $('status').textContent = loading ? '正在铺开画布' : review || (picking ? '轻点画布取色' : replying ? '梵高正在回应' : active ? '你正在绘画' : '轮到你落笔');
   $('status').parentNode.classList.toggle('busy',replying);
 }
 function position(e) {
   const r = canvas.getBoundingClientRect();
-  return {x: Math.max(0,Math.min(W,(e.clientX-r.left)*W/r.width)), y:Math.max(0,Math.min(H,(e.clientY-r.top)*H/r.height)), p:e.pressure || 0.5};
+  const coord=(v,max)=>Math.round(Math.max(0,Math.min(max,v))*100)/100;
+  return {x:coord((e.clientX-r.left)*W/r.width,W), y:coord((e.clientY-r.top)*H/r.height,H), p:e.pressure || 0.5};
 }
 function append(e) {
   const next = position(e), last = active.points[active.points.length-1];
@@ -77,14 +84,10 @@ function append(e) {
 canvas.onpointerdown = e => {
   if(loading || active || replying || !e.isPrimary || e.button !== 0) return;
   e.preventDefault();
-  if(picking) {
-    const pt = position(e);
-    const pixel = committed.getImageData(Math.min(W-1,Math.floor(pt.x)),Math.min(H-1,Math.floor(pt.y)),1,1).data;
-    const tone = '#' + Array.from(pixel.slice(0,3),value=>value.toString(16).padStart(2,'0')).join('');
-    chooseColor(tone,'画布取色'); picking=false; controls(); return;
-  }
-  active = {canvasW:W,canvasH:H,id:e.pointerId, points:[position(e)], color, width, mode, seed:Math.floor(Math.random()*4294967296)};
+  if(review) {stopReview();return;}
   canvas.setPointerCapture(e.pointerId);
+  if(picking) {pickPointer=e.pointerId;return;}
+  active = {canvasW:W,canvasH:H,id:e.pointerId, points:[position(e)], color, width, mode, texture:{version:2},seed:Math.floor(Math.random()*4294967296)};
   preview(); controls();
 };
 canvas.onpointermove = e => {
@@ -94,6 +97,7 @@ canvas.onpointermove = e => {
   if(!frame) frame = requestAnimationFrame(() => {frame=0; preview();});
 };
 function abortStroke(e) {
+  if(e.pointerId===pickPointer) pickPointer=null;
   if(!active || e.pointerId !== active.id) return;
   cancelAnimationFrame(frame); frame=0; active=null; preview(); controls();
 }
@@ -119,12 +123,19 @@ function sampleGround(points) {
   return samples[3];
 }
 canvas.onpointerup = e => {
+  if(picking && pickPointer===e.pointerId) {
+    pickPointer=null;
+    const pt=position(e);
+    const pixel=committed.getImageData(Math.min(W-1,Math.floor(pt.x)),Math.min(H-1,Math.floor(pt.y)),1,1).data;
+    const tone='#'+Array.from(pixel.slice(0,3),value=>value.toString(16).padStart(2,'0')).join('');
+    chooseColor(tone,'画布取色'); picking=false; controls(); return;
+  }
   if(!active || active.id !== e.pointerId) return;
   append(e); cancelAnimationFrame(frame); frame=0;
   const user = active; active = null; replying = true; future.length=0;
   const paint={palette:base.colors || works.find(work=>work.id===$('paletteSource').value).colors,sampleGround};
   const partner=VGBrush.reply(user.points,user.color,user.width,user.seed,user.mode,W,H,paint);
-  brush(committed,user); preview(); controls();
+  snapshot(); brush(committed,user); preview(); controls();
   partner.canvasW = W; partner.canvasH = H;
   const travel=partner.points.reduce((distance,pt,i,pts)=>i===0 ? 0 :
     distance+Math.hypot(pt.x-pts[i-1].x,pt.y-pts[i-1].y),0);
@@ -148,13 +159,56 @@ canvas.onpointerup = e => {
       }
       requestAnimationFrame(respond);
     } else {
-      brush(committed,partner); turns.push(pendingTurn); pendingTurn=null; hasDrawn=true; replying=false; preview(); controls(); saveDraft();
+      brush(committed,partner); turns.push(pendingTurn); pendingTurn=null; replying=false; preview(); changed();
     }
   }
   requestAnimationFrame(respond);
 };
+// Previews never alter the editable painting or its history.
+function stopReview() {
+  cancelAnimationFrame(reviewFrame);
+  review=null; preview(); controls();
+}
+function startReview(replay) {
+  picking=false;
+  review=replay ? '正在回放' : '欣赏原画';
+  $('previewLabel').textContent=replay ? '停止回放' : '返回共绘';
+  controls();
+  const layer=document.createElement('canvas');
+  layer.width=W; layer.height=H;
+  const paint=layer.getContext('2d',{willReadFrequently:true});
+  paintBase(paint);
+  if(!replay){ctx.drawImage(layer,0,0);return;}
+  const strokes=turns.flat();
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const beat=Math.min(650,30000/strokes.length);
+  let cursor=0;
+  const start=performance.now();
+  function tick(now) {
+    const time=Math.max(0,(now-start)/beat);
+    while(cursor<strokes.length && cursor+1<=time) brush(paint,strokes[cursor++]);
+    if(cursor===strokes.length){stopReview();return;}
+    ctx.drawImage(layer,0,0);
+    const stroke=strokes[cursor];
+    const progress=reduced ? 1 : Math.min(1,(time-cursor)*1.25);
+    if(progress) brush(ctx,stroke,stroke.points.slice(0,Math.ceil(progress*stroke.points.length)));
+    const label='第 '+(1+Math.floor(cursor/2))+' 轮 · '+(cursor%2 ? '梵高' : '你');
+    if($('status').textContent!==label) $('status').textContent=label;
+    reviewFrame=requestAnimationFrame(tick);
+  }
+  tick(start);
+}
+$('endPreview').onclick=stopReview;
+$('compare').onclick=()=>startReview(false);
+$('replay').onclick=()=>startReview(true);
+const samples=[];
 function chooseColor(tone,name) {
   color=tone;
+  for(const {sample,path,type} of samples) {
+    const paint=sample.getContext('2d');
+    paint.clearRect(0,0,sample.width,sample.height);
+    VGBrush.draw(paint,path,tone,type==='dash'?13:19,78,type,{version:2});
+  }
   $('colorName').textContent=name;
   $('hex').textContent=tone.toUpperCase();
   document.documentElement.style.setProperty('--ink-color',tone);
@@ -165,13 +219,18 @@ function showPalette(work) {
   $('colors').replaceChildren();
   for(const [name,tone] of work.colors) {
     const el=document.createElement('button'); el.className='swatch'; el.dataset.color=tone;
-    el.title=name+' · '+tone; el.setAttribute('aria-label',name); el.style.setProperty('--tone',tone);
-    el.append(document.createElement('i')); el.onclick=()=>{picking=false;chooseColor(tone,name);controls();}; $('colors').append(el);
+    el.title=name+' · '+tone; el.setAttribute('aria-label',name);
+    const dab=document.createElement('canvas');
+    dab.width=120;dab.height=88;
+    const seed=$('colors').childElementCount+7;
+    VGBrush.draw(dab.getContext('2d'),[{x:36,y:51,p:.9},{x:82,y:37,p:.93}],tone,59,seed,'oil',{version:2});
+    el.append(dab); el.onclick=()=>{picking=false;chooseColor(tone,name);controls();}; $('colors').append(el);
   }
   chooseColor(work.colors[0][1],work.colors[0][0]);
 }
-for(const work of works) $('paletteSource').add(new Option('取自《'+work.title+'》',work.id));
+for(const work of works) $('paletteSource').add(new Option(work.title+' · 色板',work.id));
 $('paletteSource').onchange=()=>{picking=false;showPalette(works.find(work=>work.id===$('paletteSource').value));controls();};
+$('cancelPick').onclick=()=>{picking=false;pickPointer=null;controls();};
 $('pick').onclick=()=>{
   picking=!picking; controls();
   if(picking && $('brushDialog').open) $('brushDialog').close();
@@ -185,15 +244,32 @@ for(const [type,label] of modes) {
     const t=i/52;
     path.push({x:15+120*t,y:29-10*Math.sin(t*Math.PI*1.7)+(type==='swirl'?8*Math.sin(t*8):0),p:Math.sin(Math.PI*t)*0.8+0.12});
   }
-  VGBrush.draw(sample.getContext('2d'),path,type==='oil'?'#dfba73':type==='dash'?'#a0b68c':'#8fb4c8',type==='dash'?12:17,78,type);
+  samples.push({sample,path,type});
   el.append(sample,document.createTextNode(label)); el.onclick=()=>{
     mode=type; for(const button of $('brushes').children) button.setAttribute('aria-pressed',button===el);
   }; $('brushes').append(el);
 }
 $('width').oninput=()=>{width=Number($('width').value);$('sizeValue').value=width+' px';$('width').style.setProperty('--progress',((width-5)/35*100)+'%');};
-$('undo').onclick=()=>{future.push(turns.pop());rebuild();controls();saveDraft();};
-$('redo').onclick=()=>{turns.push(future.pop());rebuild();controls();saveDraft();};
-// In focus mode a second finger changes the gesture from painting to navigation.
+// Keep a single previous frame for the common case of undoing the last pair.
+const previous=document.createElement('canvas');
+function snapshot() {
+  if(previous.width!==W || previous.height!==H){previous.width=W;previous.height=H;}
+  previous.getContext('2d',{willReadFrequently:true}).drawImage(buffer,0,0);
+}
+$('undo').onclick=()=>{
+  future.push(turns.pop());
+  if(previous.width) {
+    committed.drawImage(previous,0,0);previous.width=0;preview();
+  } else rebuild();
+  changed();
+};
+$('redo').onclick=()=>{
+  snapshot();
+  const pair=future.pop();turns.push(pair);
+  for(const stroke of pair) brush(committed,stroke);
+  preview();changed();
+};
+// A second finger cancels painting or picking before the view starts moving.
 const stage=document.querySelector('.stage'), surface=document.querySelector('.surface');
 const touches=new Map();
 let zoom=1, offsetX=0, offsetY=0, gesture=null;
@@ -251,9 +327,10 @@ stage.addEventListener('pointerdown',e=>{
     stage.classList.add('is-panning'); stage.setPointerCapture(e.pointerId);
     return;
   }
-  if(e.pointerType!=='touch' || !(wideScreen.matches || document.body.classList.contains('focus')) || replying) return;
+  if(e.pointerType!=='touch' || replying) return;
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(touches.size!==2)return;
+  pickPointer=null;
   if(active)abortStroke({pointerId:active.id});
   for(const id of touches.keys())stage.setPointerCapture(id);
   gesture={...fingers(),zoom,offsetX,offsetY};
@@ -342,22 +419,29 @@ function toggleFocus() {
 wideScreen.addEventListener('change',arrangeStudio);
 window.addEventListener('resize',()=>{
   fitWideTools();
-  if(wideScreen.matches || document.body.classList.contains('focus'))applyView();
+  applyView();
 });
 $('focus').onclick=toggleFocus;
 $('showTools').onclick=toggleFocus;
+$('moveRail').onclick=()=>$('focusRail').classList.toggle('on-left');
 if(wideScreen.matches) arrangeStudio();
 const toolPanel=document.querySelector('.tools');
 $('focusBrush').onclick=()=>{
+  if(review)stopReview();
   $('focusPanel').append(toolPanel);
   $('brushDialog').showModal();
+  $('brushDialog').scrollTop=0;
 };
-$('focusSave').onclick=()=>$('save').click();
+$('focusSave').onclick=()=>{$('save').click();$('brushDialog').close();};
 $('backToCanvas').onclick=()=>$('brushDialog').close();
-$('brushDialog').addEventListener('close',()=>document.querySelector('.workspace').append(toolPanel));
+$('brushDialog').addEventListener('close',()=>$('musicStrip').before(toolPanel));
 document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]') || e.defaultPrevented || e.isComposing) return;
-  if(e.key==='Escape' && document.body.classList.contains('focus')) toggleFocus();
+  if(e.key==='Escape') {
+    if(review)stopReview();
+    else if(picking)$('cancelPick').click();
+    else if(document.body.classList.contains('focus'))toggleFocus();
+  }
   if((e.metaKey||e.ctrlKey) && !e.altKey && e.key.toLowerCase()==='z' &&
      !e.target.closest('input,select,textarea,[contenteditable=true]')) {
     e.preventDefault();
@@ -367,10 +451,10 @@ document.addEventListener('keydown',e=>{
 });
 $('guide').onclick=()=>$('dialog').showModal();
 $('close').onclick=()=>$('dialog').close();
-$('dialog').onclick=e=>{
-  if(e.target!==$('dialog')) return;
-  const r=$('dialog').getBoundingClientRect();
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) $('dialog').close();
+for(const dialog of document.querySelectorAll('dialog')) dialog.onclick=e=>{
+  if(e.target!==dialog) return;
+  const r=dialog.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) dialog.close();
 };
 function notice(message) {
   clearTimeout(toastTimer); $('notice').textContent=message; toastTimer=setTimeout(()=>$('notice').textContent='',2400);
@@ -385,7 +469,8 @@ const audio=$('soundtrack');
 $('scoreInfo').onclick=()=>$('recordingDialog').showModal();
 let selectedTrack=null, listening=false, playAttempt=0;
 function musicControls() {
-  $('musicToggle').textContent=listening ? '暂停配乐' : '播放配乐';
+  $('musicToggle').setAttribute('aria-label',listening ? '暂停配乐' : '播放配乐');
+  $('musicToggle').querySelector('use').setAttribute('href',listening ? '#i-pause' : '#i-play');
   $('musicToggle').setAttribute('aria-pressed',String(listening));
 }
 async function startMusic() {
@@ -409,6 +494,7 @@ function selectSoundtrack(id) {
   audio.src=track.src;
   $('scoreName').textContent=track.title;
   $('scoreDescription').textContent=track.description;
+  $('recordingNote').textContent=track.description;
   $('recordingName').textContent=track.fullTitle;
   $('recordingArtist').textContent=track.artist;
   $('recordingRights').textContent=track.rights;
@@ -427,14 +513,18 @@ audio.addEventListener('error',()=>{
   if(!listening || !audio.error) return;
   ++playAttempt; listening=false; musicControls(); notice('配乐无法读取，请点播放重试');
 });
-async function selectBase(work) {
+async function selectBase(work,draft) {
   const request=++requested;
   loading=true; picking=false; controls();
   try {
     const img=images.get(work.id);
     if(img) await img.decode();
     if(request!==requested) return;
-    base=work;
+    base=work; previous.width=0;
+    if(draft){
+      turns.splice(0,turns.length,...draft.turns);
+      future.splice(0,future.length,...draft.future);
+    }
     $('firstStroke').textContent=prompts[work.id];
     selectSoundtrack(work.id);
     const ratio=img ? img.naturalWidth/img.naturalHeight : 1.4;
@@ -442,15 +532,23 @@ async function selectBase(work) {
     H=Math.round(W/ratio);
     canvas.width=buffer.width=W; canvas.height=buffer.height=H;
     document.documentElement.style.setProperty('--ratio',W/H);
-    if(wideScreen.matches){fitWideTools();resetView();}
+    if(wideScreen.matches)fitWideTools();
+    resetView();
     document.querySelector('.ambience').style.setProperty('--art-image',img?'url('+work.image+')':'none');
     $('baseTitle').textContent=work.title;
     $('baseMeta').textContent=img ? work.year+' · '+work.museum : work.museum;
     $('museumLink').hidden=!img;
     if(img) $('museumLink').href=work.url;
-    if(img || !color) showPalette(img ? work : works[0]);
+    if(draft) {
+      showPalette(works.find(item=>item.id===draft.palette) || works[0]);
+      chooseColor(draft.color,draft.name);
+      $('width').value=draft.width; $('width').oninput();
+      const index=modes.findIndex(([key])=>key===draft.mode);
+      if(index>=0)$('brushes').children[index].click();
+    } else if(img || !color) showPalette(img ? work : works[0]);
     for(const el of $('gallery').children) el.setAttribute('aria-pressed',el.dataset.id===work.id);
     rebuild();
+    return true;
   } catch(error) {
     notice('画作未能打开，请重新选择');
     console.error(error);
@@ -468,42 +566,199 @@ for(const work of [...works,blank]) {
     const paper=document.createElement('span'); paper.className='paper-thumb'; el.append(paper);
   }
   const label=document.createElement('span'); label.textContent=work.title; el.append(label);
-  el.onclick=()=>selectBase(work); $('gallery').append(el);
+  el.onclick=async()=>{
+    $('galleryDialog').close();
+    if(base!==work && await selectBase(work)) changed();
+  };
+  $('gallery').append(el);
 }
-$('workCount').textContent=works.length+' 幅馆藏作品';
+$('openGallery').onclick=()=>$('galleryDialog').showModal();
+
+// Session drafts follow the tab. A sketchbook entry is an explicit, editable copy.
 const draftKey='vg-tab-draft-v1';
-let pendingTurn=null, readyToSave=false, storageWarning=false;
+let pendingTurn=null, readyToSave=false, storageWarning=false, archived=false;
+function state() {
+  return {entry:location.hash,base:base.id,turns:pendingTurn ? turns.concat([pendingTurn]) : turns,
+    future,width,mode,color,name:$('colorName').textContent,palette:$('paletteSource').value};
+}
+function changed() {
+  archived=false; controls(); saveDraft();
+}
+function inBook(action) {
+  return new Promise((resolve,reject)=>{
+    const db=indexedDB.open('app-studio-van-gogh',1);
+    db.onupgradeneeded=()=>db.result.createObjectStore('works');
+    db.onerror=reject;
+    db.onsuccess=()=>{
+      const tx=db.result.transaction('works','readwrite');
+      const result=action(tx.objectStore('works'));
+      tx.oncomplete=()=>resolve(result.result);
+      tx.onabort=reject;
+      db.result.close();
+    };
+  });
+}
+function warnStorage() {
+  if(storageWarning)return;
+  storageWarning=true;
+  notice('无法暂存画稿，请存入画夹或导出 PNG');
+}
+// Move bulky strokes to IndexedDB before the tab quota runs out. Keep the order,
+// undo stack and recent strokes synchronous so even an immediate reload is safe.
+let snapshotKey=null, writing=false;
+const indices=new Map();
+function indexHistory(key,history) {
+  snapshotKey=key;
+  indices.clear();
+  history.forEach((pair,i)=>indices.set(pair,i));
+}
 function saveDraft() {
-  if(!readyToSave) return;
-  const savedTurns=pendingTurn ? turns.concat([pendingTurn]) : turns;
+  if(!readyToSave || loading) return;
+  const draft=state();
+  const reference=pair=>indices.get(pair) ?? pair;
+  const local={...draft,key:snapshotKey,turns:draft.turns.map(reference),future:draft.future.map(reference)};
+  const json=JSON.stringify(local);
+  let stored=false;
   try {
-    sessionStorage.setItem(draftKey,JSON.stringify({entry:location.hash,base:base.id,turns:savedTurns,future,
-      hasDrawn:hasDrawn || Boolean(pendingTurn),width,mode,color,name:$('colorName').textContent,palette:$('paletteSource').value}));
-  } catch(error) {
-    if(!storageWarning){notice('当前无法暂存草稿，请保存 PNG');storageWarning=true;}
-  }
+    sessionStorage.setItem(draftKey,json);
+    stored=true;
+  } catch { /* The tab can also share a smaller quota with other pages. */ }
+  if(writing || (stored && json.length<2000000))return;
+  if(!draft.turns.length && !draft.future.length){warnStorage();return;}
+  const history=draft.turns.concat(draft.future);
+  if(!stored && history.every(pair=>indices.has(pair))){warnStorage();return;}
+  const key='tab-'+Date.now()+'-'+Math.random();
+  writing=true;
+  inBook(store=>store.put(history,key)).then(()=>{
+    writing=false;
+    const old=snapshotKey;
+    indexHistory(key,history);
+    saveDraft();
+    if(old && sessionStorage.getItem(draftKey)?.includes(key))inBook(store=>store.delete(old)).catch(warnStorage);
+  }).catch(()=>{writing=false;if(!stored)warnStorage();});
 }
 window.addEventListener('pagehide',saveDraft);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft();});
+const bases=[...works,blank];
 async function openStudio() {
-  const bases=[...works,blank];
   let draft;
-  try {draft=JSON.parse(sessionStorage.getItem(draftKey));} catch(error) {draft=null;}
-  if(draft?.entry!==location.hash || !Array.isArray(draft?.turns) || !Array.isArray(draft?.future)) draft=null;
+  try {
+    draft=JSON.parse(sessionStorage.getItem(draftKey));
+    if(draft?.key) {
+      loading=true;controls();
+      const history=await inBook(store=>store.get(draft.key));
+      indexHistory(draft.key,history);
+      const expand=record=>typeof record==='number' ? history[record] : record;
+      draft.turns=draft.turns.map(expand);
+      draft.future=draft.future.map(expand);
+    }
+  } catch {draft=null;}
+  if(draft?.entry!==location.hash || !Array.isArray(draft?.turns) || !Array.isArray(draft?.future))draft=null;
   const initial=bases.find(work=>work.id===(draft?.base || location.hash.slice(1))) || works.find(work=>work.id==='starry') || works[0];
-  if(draft){
-    turns.push(...draft.turns); future.push(...draft.future); hasDrawn=Boolean(draft.hasDrawn);
-  }
-  await selectBase(initial);
-  if(draft) {
-    const source=works.find(work=>work.id===draft.palette);
-    if(source)showPalette(source);
-    if(draft.color)chooseColor(draft.color,draft.name);
-    $('width').value=draft.width; $('width').oninput();
-    const index=modes.findIndex(([key])=>key===draft.mode);
-    if(index>=0)$('brushes').children[index].click();
-    if(turns.length || future.length) notice('已恢复本标签页的画稿');
-  }
+  await selectBase(initial,draft);
+  if(draft && (turns.length || future.length))notice('已恢复本标签页的画稿');
   readyToSave=true;
 }
+function bookNotice(message) {
+  $('bookStatus').textContent=message;
+  if(!$('bookDialog').open)notice(message);
+}
+async function keepWork() {
+  const thumb=document.createElement('canvas');
+  thumb.width=Math.round(240*W/Math.max(W,H));thumb.height=Math.round(240*H/Math.max(W,H));
+  thumb.getContext('2d').drawImage(buffer,0,0,thumb.width,thumb.height);
+  const id=Date.now();
+  const item={id,title:base.title,image:thumb.toDataURL('image/jpeg',.83),count:turns.length};
+  const draft=state();
+  await inBook(store=>{
+    store.add(item,id);
+    return store.add(draft,'painting-'+id);
+  });
+  archived=true;
+  $('keep').disabled=true;
+  bookNotice('已存入画夹，可以随时接着画。');
+}
+function needsSave() {
+  return !archived && (turns.length>0 || future.length>0);
+}
+function confirmWork(title,note,action) {
+  $('confirmTitle').textContent=title;
+  $('confirmNote').textContent=note;
+  $('proceed').textContent=action;
+  const modal=$('confirmWork');
+  modal.returnValue='';
+  modal.showModal();
+  return new Promise(resolve=>{
+    modal.addEventListener('close',()=>resolve(modal.returnValue==='ok'),{once:true});
+  });
+}
+$('dismiss').onclick=()=>$('confirmWork').close();
+$('proceed').onclick=()=>$('confirmWork').close('ok');
+async function bookAction(action) {
+  const panel=$('bookDialog');
+  const background=!panel.open;
+  if(background){loading=true;controls();}
+  else panel.inert=true;
+  try {
+    await action();
+  } catch {
+    bookNotice('未能读写本机画夹。请检查浏览器存储空间，也可以保存 PNG。');
+  } finally {
+    panel.inert=false;
+    if(background){loading=false;controls();}
+  }
+}
+async function changeWork(item) {
+  const save=needsSave();
+  if(save && !await confirmWork(item ? '打开这幅画？' : '另起一幅？',
+    '当前画稿会先存入本机画夹，之后可以继续画。',item ? '保存并打开' : '保存并新画'))return;
+  await bookAction(async()=>{
+    if(save)await keepWork();
+    const draft=item ? await inBook(store=>store.get('painting-'+item.id)) : {...state(),turns:[],future:[]};
+    if(!draft){bookNotice('没有找到这幅画稿，请重新打开画夹。');return;}
+    if(!await selectBase(bases.find(work=>work.id===draft.base),draft))return;
+    archived=Boolean(item);
+    const old=snapshotKey;
+    indexHistory(null,[]);
+    saveDraft();
+    if(old && !writing && !storageWarning)inBook(store=>store.delete(old)).catch(warnStorage);
+    $('bookDialog').close();
+    if(save)notice('上一幅已存入画夹');
+    window.scrollTo(0,0);
+  });
+}
+async function listWorks() {
+  const items=await inBook(store=>store.getAll(IDBKeyRange.bound(0,Number.MAX_SAFE_INTEGER)));
+  $('savedWorks').replaceChildren();
+  if(!items.length)bookNotice(needsSave() ? '点「存入画夹」收藏当前画稿。' : '画一笔，就能存入画夹。');
+  for(const item of items.reverse()) {
+    const row=document.createElement('div'), open=document.createElement('button'), remove=document.createElement('button');
+    const image=new Image(), title=document.createElement('span'), details=document.createElement('small');
+    row.className='saved-work'; image.alt='';image.src=item.image;
+    title.textContent=item.title+' · '+item.count+' 轮';
+    details.textContent=new Date(item.id).toLocaleString('zh-CN',{dateStyle:'medium',timeStyle:'short'});
+    title.append(details);open.append(image,title);open.onclick=()=>changeWork(item);
+    remove.className='text-tool';remove.textContent='删除';
+    remove.onclick=async()=>{
+      if(!await confirmWork('删除这份画稿？','《'+item.title+'》的这份画稿删除后无法找回。','删除'))return;
+      await bookAction(async()=>{
+        await inBook(store=>{
+          store.delete(item.id);
+          return store.delete('painting-'+item.id);
+        });
+        archived=false;$('keep').disabled=!needsSave();
+        bookNotice('已删除这份画稿。');await listWorks();
+      });
+    };
+    row.append(open,remove);$('savedWorks').append(row);
+  }
+}
+$('sketchbook').onclick=()=>{
+  $('bookStatus').textContent='';
+  $('keep').disabled=!needsSave();
+  $('bookDialog').showModal();
+  bookAction(listWorks);
+};
+$('keep').onclick=()=>bookAction(async()=>{await keepWork();await listWorks();});
+$('newWork').onclick=$('startFresh').onclick=()=>changeWork(null);
 openStudio();
